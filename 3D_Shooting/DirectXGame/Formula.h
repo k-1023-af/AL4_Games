@@ -63,7 +63,7 @@ Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Vector3& rotation, const 
 
 
 bool IsCollisionAABB(const AABB& a, const AABB& b);
-bool IsCollision(const Line& line, const AABB& aabb);
+bool IsCollision(const AABB& aabb, const Line& line);
 //AABB GetAABB();
 
 //inline float RandomFloat(float min, float max) {

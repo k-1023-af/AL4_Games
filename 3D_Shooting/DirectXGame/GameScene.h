@@ -50,7 +50,6 @@ private:
 	//  Entities
 	//==============================================================================
 	Player3D* player_ = nullptr;
-	Enemy3D* enemy1_ = nullptr;
 	WorldUpdate worldUpdater_;
 	Skydome modelSkydome_;
 	MapChip3D* mapChipField_ = nullptr;

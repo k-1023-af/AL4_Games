@@ -1,7 +1,5 @@
 #include "GameScene.h"
 
-
-
 void GameScene::Initialize()
 {
 	//==============================================================================
@@ -19,8 +17,6 @@ void GameScene::Initialize()
 	mapChipField_ = new MapChip3D();
 	mapChipField_->ResetMapChipData(); // Reset the map chip data to default values
 	mapChipField_->LoadMapChipData("./Resources/stage.csv");
-
-	//GenerateFieldObjects();
 
 	//==============================================================================
 	//  Player
@@ -102,9 +98,11 @@ void GameScene::Update()
 		fade_->Update();
 		player_->Update();
 		//modelSkydome_.Update();
-		//for (Enemy3D* newEnemy : enemies_) {
-		//	newEnemy->Update();
-		//}
+		for (Enemy3D* enemy : enemies_) {
+			if (enemy){
+				enemy->Update();
+			}
+		}
 		targetCamera_->Update();
 		for (size_t i = 0; i < worldTransformBlocks_.size(); ++i) {
 			std::vector<WorldTransform*>& worldTransformBlockLine = worldTransformBlocks_[i];
@@ -122,9 +120,9 @@ void GameScene::Update()
 		break;
 	case GameScene::Phase::kDeath:
 		//modelSkydome_.Update();
-		//for (Enemy3D* newEnemy : enemies_) {
-		//	newEnemy->Update();
-		//}
+		for (Enemy3D* newEnemy : enemies_) {
+			newEnemy->Update();
+		}
 		//targetCamera_->Update();
 		for (size_t i = 0; i < worldTransformBlocks_.size(); ++i) {
 			std::vector<WorldTransform*>& worldTransformBlockLine = worldTransformBlocks_[i];
@@ -236,18 +234,20 @@ void GameScene::Draw()
 
 		PrimitiveDrawer::GetInstance()->DrawLine3d({ -25, 0, (-25.0f + (float)i * 1.0f) }, { 25, 0, (-25.0f + (float)i * 1.0f) }, { 1.0f, 0.0f, 0.0f, 1.0f }); // start, end, color
 	}
+
+	Model::PostDraw();
+
+	modelSkydome_.Draw(*camera_);
 	//==============================================================================
 	//  Draw Player + Enemies
 	//==============================================================================
-	
-	//for (Enemy3D* newEnemy : enemies_) {
-	//	newEnemy->Draw(*camera_);
-	//}
 
-	Model::PostDraw();
-	modelSkydome_.Draw(*camera_);
+	for (Enemy3D* enemy : enemies_) {
+		if (enemy && !enemy->IsDead()) {
+			enemy->Draw(*camera_);
+		}
+	}
 	player_->Draw(*camera_);
-	enemy1_->Draw(*camera_);
 
 	Sprite::PreDraw();
 	//==============================================================================
@@ -291,11 +291,28 @@ void GameScene::ChangePhase()
 
 void GameScene::CheckAllCollisions()
 {
+	if (!player_ || player_->IsDead()) return;
+
+	AABB playerAABB = player_->GetAABB();
+
+	for (Enemy3D* enemy : enemies_) {
+		if (!enemy || enemy->IsDead() || enemy->IsCollisionDisabled()) {
+			continue;
+		}
+	
+		AABB enemyAABB = enemy->GetAABB();
+		if (IsCollisionAABB(playerAABB, enemyAABB)) {
+			player_->EnemyCollision(enemy);
+			enemy->OnCollision(player_, this);
+
+			playerAABB = player_->GetAABB(); // Update player's AABB for multiple collisions in the same frame
+		}
+	}
+	////remove fully dead enemies here
 }
 
 void GameScene::GenerateFieldObjects()
 {
-
 	uint32_t numBlockZAxis = mapChipField_->GetNumBlockZAxis();
 	uint32_t numBlockXAxis = mapChipField_->GetNumBlockXAxis();
 
@@ -349,11 +366,10 @@ void GameScene::GenerateFieldObjects()
 				}
 				case MapChipType::kEnemy1:
 				{
-					enemy1_ = new Enemy3D();
-					Vector3 enemy1Position = mapPosition;
-					enemy1_->Initialize(camera_, enemy1Position);
-					enemy1_->SetMapChipField(mapChipField_);
-					enemies_.push_back(enemy1_);
+					Enemy3D* enemy = new Enemy3D();
+					enemy->Initialize(camera_, mapPosition);
+					enemy->SetMapChipField(mapChipField_);
+					enemies_.push_back(enemy);
 					break;
 				}
 				//case MapChipType::kBlank:
@@ -366,7 +382,9 @@ void GameScene::GenerateFieldObjects()
 	}
 	modelBlock_ = Model::CreateFromOBJ("block", true);
 
-
+	for (Enemy3D* enemy : enemies_) {
+		enemy->SetTarget(player_);
+	}
 
 }
 
@@ -397,12 +415,12 @@ GameScene::~GameScene()
 	////	delete newHitEffect;
 	////}
 	//
-	//for (Enemy3D* newEnemy : enemies_) {
-	//	delete newEnemy;
-	//}
-	//
+	for (Enemy3D* enemy : enemies_) {
+		delete enemy;
+	}
+	enemies_.clear();
+	
 	delete player_;
-	//delete enemy1;
 	delete modelBlock_;
 	//
 	delete mapChipField_;

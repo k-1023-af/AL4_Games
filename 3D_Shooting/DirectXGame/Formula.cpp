@@ -348,7 +348,7 @@ Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Vector3& rotate, const Ve
 	return result;
 }
 
-bool isCollisionAABB(const AABB& a, const AABB& b) {
+bool IsCollisionAABB(const AABB& a, const AABB& b) {
 	if (a.min.x <= b.max.x && a.max.x >= b.min.x &&
 		a.min.y <= b.max.y && a.max.y >= b.min.y &&
 		a.min.z <= b.max.z && a.max.z >= b.min.z) {

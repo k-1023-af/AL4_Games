@@ -2,29 +2,15 @@
 #include "Player3D.h"
 #include "GameScene.h"
 
-Enemy3D::Enemy3D() {}
-
-Enemy3D::~Enemy3D() { delete enemyModel_; }
-
 void Enemy3D::Initialize(Camera* camera, const Vector3& position)
 {
-	camera_ = camera;
+	Entity::Initialize(camera, position);
 
-	enemyTransform_.Initialize();
-	enemyTransform_.scale_ = { 1.0f, 1.0f, 1.0f };
-	enemyTransform_.rotation_ = { 0.0f, 0.0f, 0.0f };
-	enemyTransform_.translation_ = position;
-	enemyColor_ = { 1.0f, 0.0f, 0.0f, 1.0f };
-	objectColor_.Initialize();
-	objectColor_.SetColor(enemyColor_);
+	model_ = Model::CreateFromOBJ("enemy1", true);
+	transform_.scale_ = { 0.5f, 0.5f, 0.5f };
+	objectColor_.SetColor({1.0f, 0.0f, 0.0f, 1.0f});
 
-	enemyModel_ = Model::CreateFromOBJ("enemy1", true);
-
-	velocity_ = { 0.0f, 0.0f, 0.0f };
-	walkTimer_ = 0.0f;
-	deathPhase_ = DeathPhase::kBefore;
-	deathParameter_ = 0;
-
+	UpdateWorldMatrix();
 }
 
 void Enemy3D::Update()
@@ -39,6 +25,7 @@ void Enemy3D::Update()
 			BehaviorWalkInitialize();
 			break;
 		case Behavior::kAlert:
+			BehaviorAlertInitialize();
 			break;
 		case Behavior::kDeath:
 			BehaviorDeathInitialize();
@@ -54,6 +41,7 @@ void Enemy3D::Update()
 		BehaviorWalkUpdate();
 		break;
 	case Behavior::kAlert:
+		BehaviorAlertUpdate();
 		break;
 	case Behavior::kDeath:
 		BehaviorDeathUpdate();
@@ -65,38 +53,80 @@ void Enemy3D::Update()
 
 void Enemy3D::Draw(Camera& camera)
 {
-	Model::PreDraw();
-	enemyModel_->Draw(enemyTransform_, camera, &objectColor_);
-	Model::PostDraw();
+	Entity::Draw(camera);
+
+	if (isDead_) return;
+
+	auto* drawer = PrimitiveDrawer::GetInstance();
+	Vector3 start = GetWorldPosition();
+	start.y += 0.1f; // Slightly above the enemy's position
+
+	Vector4 coneColor = (behavior_ == Behavior::kAlert) 
+			? Vector4{ 1.0f, 1.0f, 0.0f, 0.5f } // Yellow for alert
+			: Vector4{ 1.0f, 0.0f, 0.0f, 0.5f }; // Red for walk
+
+	float baseAngle = transform_.rotation_.y;
+	float leftAngle = baseAngle - kSightAngle;
+	float rightAngle = baseAngle + kSightAngle;
+
+	//Helper lambda to calculate a point on the XZ circle at a given angle
+	// (Negate sinf/cosf if enemy model faces -Z by default)
+	auto getEdgePoint = [&](float angle) {
+		return Vector3{
+			start.x + kSightRange * std::sinf(angle),
+			start.y,
+			start.z + kSightRange * std::cosf(angle)
+		};
+	};
+
+	Vector3 leftEdge = getEdgePoint(leftAngle);
+	Vector3 rightEdge = getEdgePoint(rightAngle);
+
+	// Draw two side lines of the cone
+	drawer->DrawLine3d(start, leftEdge, coneColor);
+	drawer->DrawLine3d(start, rightEdge, coneColor);
+
+	// draw curved edge of the cone
+	const int numSegments = 20;
+	Vector3 prevPoint = leftEdge;
+	for (int i = 0; i <= numSegments; ++i) {
+		float t = static_cast<float>(i) / numSegments;
+		float currentAngle = leftAngle + (rightAngle - leftAngle) * t;
+		Vector3 nextPoint = getEdgePoint(currentAngle);
+
+		drawer->DrawLine3d(prevPoint, nextPoint, coneColor);
+		prevPoint = nextPoint;
+	}
 }
 
 void Enemy3D::OnCollision(const Player3D* player, GameScene* gamescene)
 {
+	(void)player;
+	(void)gamescene;
+
 	if (behavior_ == Behavior::kDeath) { return; }
 	//if (!(player->IsAttack() && player->attackPhase_ == Player::LRDirection::kRush)) { return; }
 
 	//const bool playerAttackingRight = (player->GetLRDirection() == Player::LRDirection::kRight);
 
-	bool isFrontHit = false;
+	//bool isFrontHit = false;
 
-	if (isFrontHit) { return; }
-
-	isCollisionDisabled_ = true;
-	behaviorRequest_ = Behavior::kDeath;
+	//if (isFrontHit) { return; }
+	//
+	//isCollisionDisabled_ = true;
+	// Trigger alert and chase behavior
+	if (behavior_ != Behavior::kAlert) {
+		behaviorRequest_ = Behavior::kAlert;
+	}
 
 	Vector3 effectPos = {
-			(enemyTransform_.translation_.x + player->GetTransform().translation_.x) * 0.5f,
-			(enemyTransform_.translation_.y + player->GetTransform().translation_.y) * 0.5f,
-			(enemyTransform_.translation_.z + player->GetTransform().translation_.z) * 0.5f
+			(transform_.translation_.x + player->GetTransform().translation_.x) * 0.5f,
+			(transform_.translation_.y + player->GetTransform().translation_.y) * 0.5f,
+			(transform_.translation_.z + player->GetTransform().translation_.z) * 0.5f
 	};
 
 	gamescene->CreateHitEffect(effectPos);
 
-}
-
-void Enemy3D::SetMapChipField(MapChip3D* mapChipField)
-{
-	mapChipField_ = mapChipField;
 }
 
 void Enemy3D::BehaviorWalkInitialize()
@@ -106,19 +136,23 @@ void Enemy3D::BehaviorWalkInitialize()
 
 void Enemy3D::BehaviorWalkUpdate()
 {
+	if (CanSeePlayer()) {
+		behaviorRequest_ = Behavior::kAlert;
+		return;
+	}
 
-	if (velocity_.x < 0.0f) {
-		lookingDirection_ = LookDirection::kLeft;
-	}
-	else if (velocity_.x > 0.0f) {
-		lookingDirection_ = LookDirection::kRight;
-	}
-	if (velocity_.z < 0.0f) {
-		lookingDirection_ = LookDirection::kDown;
-	}
-	else if (velocity_.z > 0.0f) {
-		lookingDirection_ = LookDirection::kUp;
-	}
+	//if (velocity_.x < 0.0f) {
+	//	lookingDirection_ = LookDirection::kLeft;
+	//}
+	//else if (velocity_.x > 0.0f) {
+	//	lookingDirection_ = LookDirection::kRight;
+	//}
+	//if (velocity_.z < 0.0f) {
+	//	lookingDirection_ = LookDirection::kDown;
+	//}
+	//else if (velocity_.z > 0.0f) {
+	//	lookingDirection_ = LookDirection::kUp;
+	//}
 
 	walkTimer_ += 1.0f / 60.0f;
 
@@ -127,26 +161,83 @@ void Enemy3D::BehaviorWalkUpdate()
 	float degree = kWalkMotionAngleStart + (kWalkMotionAngleEnd * (param + 1.0f) / 2.0f);
 	float ZAxisRotateAngle = std::cosf(degree); //changes radian to degree
 
-	worldUpdater_.Update(enemyTransform_);
-	enemyTransform_.rotation_ = { 0.0f, 3.0f, -velocity_.x * ZAxisRotateAngle };
+	// Apply movement with map collision
+	CollisionMapInfo info;
+	MoveAndCollide(info);
 
-	
-	// turn around when hitting wall?
-	// stop and look around ????
+	// Turn around if the enemy hits a wall while patrolling
+	if (info.xWallLeft || info.xWallRight) {
+		velocity_.x = -velocity_.x;
+	}
+	if (info.zWallFront || info.zWallBack) {
+		velocity_.z = -velocity_.z;
+	}
 
-
-	enemyTransform_.translation_.x += velocity_.x;
-	enemyTransform_.translation_.y += velocity_.y;
-	enemyTransform_.translation_.z += velocity_.z;
-
+	transform_.rotation_ = { 0.0f, 3.0f, -velocity_.x * ZAxisRotateAngle };
+	UpdateWorldMatrix();
 }
 
 void Enemy3D::BehaviorAlertInitialize()
 {
+	alertTimer_ = kAlertLoseSightTime;
+	objectColor_.SetColor({ 1.0f, 1.0f, 0.0f, 1.0f }); // Yellow})
 }
 
 void Enemy3D::BehaviorAlertUpdate()
 {
+	//if (!CanSeePlayer()) {
+	//	objectColor_.SetColor({ 1.0f, 0.0f, 0.0f, 1.0f }); // Red)
+	//	behaviorRequest_ = Behavior::kWalk;
+	//	return;
+	//}
+
+	if (CanSeePlayer()) {
+		alertTimer_ = kAlertLoseSightTime; // Reset timer if player is visible
+	}
+	else {
+		alertTimer_ -= 1.0f / 60.0f; // Decrease timer if player is not visible
+		if (alertTimer_ <= 0.0f) {
+			objectColor_.SetColor({ 1.0f, 0.0f, 0.0f, 1.0f }); // Red)
+			behaviorRequest_ = Behavior::kWalk;
+			return;
+		}
+	}
+
+	Vector3 myPos = GetWorldPosition();
+	Vector3 playerPos = target_->GetWorldPosition();
+	Vector3 toPlayer = Subtract(playerPos, myPos);
+	toPlayer.y = 0.0f; // Ignore vertical difference for direction
+
+	float distance = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
+	if (distance > 0.001f) {
+		Vector3 dir = { toPlayer.x / distance, 0.0f, toPlayer.z / distance }; // Normalize
+		
+		// aim at player
+		float targetAngle = std::atan2f(dir.x, dir.z); // Yaw angle to face player
+		float angleDiff = targetAngle - transform_.rotation_.y;
+
+		// Normalize angleDiff to [-pi, pi]
+		while (angleDiff > pi) {
+			angleDiff -= 2.0f * pi;
+		}
+		while (angleDiff < -pi) {
+			angleDiff += 2.0f * pi;
+		}
+		transform_.rotation_.y += angleDiff * kTurnSpeed; // Smoothly turn towards player
+
+		// Move towards player
+		const float stopDistance = 1.2f; // Stop a bit before reaching the player
+		if (distance > stopDistance) {
+			velocity_.x = dir.x * kChaseSpeed;
+			velocity_.z = dir.z * kChaseSpeed;
+			transform_.translation_.x += velocity_.x;
+			transform_.translation_.z += velocity_.z;
+		}
+		else {
+			velocity_ = { 0.0f, 0.0f, 0.0f };
+		}
+	}
+	UpdateWorldMatrix();
 }
 
 void Enemy3D::BehaviorDeathInitialize()
@@ -167,8 +258,8 @@ void Enemy3D::BehaviorDeathUpdate()
 			//isCollisionDisabled_ = true;
 
 			// spinning??
-			enemyTransform_.rotation_.y += pi / 8.0f;
-			enemyTransform_.rotation_.x += pi / 8.0f;
+			transform_.rotation_.y += pi / 8.0f;
+			transform_.rotation_.x += pi / 8.0f;
 
 			if (deathParameter_ >= (animDuration_)) {
 				isDead_ = true;
@@ -195,24 +286,48 @@ void Enemy3D::BehaviorDeathUpdate()
 
 }
 
-Vector3 Enemy3D::GetWorldPosition()
+bool Enemy3D::CanSeePlayer() const
 {
-	Vector3 worldPos;
+	if (!target_ || target_->IsDead()) { return false; }
 
-	worldPos.x = enemyTransform_.matWorld_.m[3][0];
-	worldPos.y = enemyTransform_.matWorld_.m[3][1];
-	worldPos.z = enemyTransform_.matWorld_.m[3][2];
-	;
-	return worldPos;
+	Vector3 toPlayer = Subtract(target_->GetWorldPosition(), GetWorldPosition());
+	toPlayer.y = 0.0f; // Ignore vertical difference for line of sight
+
+	float distance = std::sqrt(toPlayer.x * toPlayer.x  + toPlayer.z * toPlayer.z);
+	if (distance > kSightRange || distance < 0.001f) { return false; }
+
+	// check vision cone (dot product)
+	Vector3 dirToPlayer = { toPlayer.x / distance, 0.0f, toPlayer.z / distance }; // Normalize
+
+	Vector3 forward = { std::sinf(transform_.rotation_.y), 0.0f, std::cosf(transform_.rotation_.y) }; // Forward direction of enemy
+
+	float dot = forward.x * dirToPlayer.x + forward.z * dirToPlayer.z; // Dot product in XZ plane
+	if (dot < std::cosf(kSightAngle)) { return false; } // Outside vision cone
+
+	// Check Wall Obstruction via MapChip3D
+	return HasLineOfSightTo(target_->GetWorldPosition());
 }
 
-AABB Enemy3D::GetAABB()
+bool Enemy3D::HasLineOfSightTo(const Vector3& targetPosition) const
 {
-	Vector3 worldPos = GetWorldPosition();
-	AABB aabb;
+	if (!mapChipField_) { return true; }
 
-	aabb.min = { worldPos.x - kWidth / 2.0f, worldPos.y - kHeight / 2.0f, worldPos.z - kWidth / 2.0f };
-	aabb.max = { worldPos.x + kWidth / 2.0f, worldPos.y + kHeight / 2.0f, worldPos.z + kWidth / 2.0f };
+	Vector3 start = GetWorldPosition();
+	Vector3 diff = Subtract(targetPosition, start);
+	float distance = std::sqrt(diff.x * diff.x + diff.z * diff.z);
 
-	return aabb;
+	const float stepSize = 0.25f; // Step size for raycasting
+	int steps = static_cast<int>(distance / stepSize);
+	Vector3 step = { (diff.x / distance) * stepSize, 0.0f, (diff.z / distance) * stepSize };
+
+	Vector3 currentPos = start;
+	for (int i = 0; i < steps; ++i) {
+		currentPos.x += step.x;
+		currentPos.z += step.z;
+		MapChip3D::IndexSet idx = mapChipField_->GetMapChipIndexByPosition(currentPos);
+		if (mapChipField_->GetMapChipTypeByIndex(idx.xIndex, idx.zIndex) == MapChipType::kBlock) {
+			return false; // Obstructed by a wall
+		}
+	}
+	return true; // No obstruction found
 }
