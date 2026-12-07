@@ -9,7 +9,7 @@ void Enemy3D::Initialize(Camera* camera, const Vector3& position)
 
 	model_ = Model::CreateFromOBJ("enemy1", true);
 	transform_.scale_ = { 0.5f, 0.5f, 0.5f };
-	objectColor_.SetColor({1.0f, 0.0f, 0.0f, 1.0f});
+	objectColor_.SetColor({1.0f, 1.0f, 1.0f, 1.0f});
 
 	UpdateWorldMatrix();
 }
@@ -86,7 +86,7 @@ void Enemy3D::Draw(Camera& camera)
 
 	Vector4 coneColor = (behavior_ == Behavior::kAlert) 
 			? Vector4{ 1.0f, 1.0f, 0.0f, 0.5f } // Yellow for alert
-			: Vector4{ 1.0f, 0.0f, 0.0f, 0.5f }; // Red for walk
+			: Vector4{ 1.0f, 1.0f, 1.0f, 0.5f }; // white for walk
 
 	float baseAngle = transform_.rotation_.y;
 	float leftAngle = baseAngle - kSightAngle;
@@ -205,6 +205,7 @@ void Enemy3D::SetStunned(bool stunned)
 void Enemy3D::BehaviorWalkInitialize()
 {
 	deathPhase_ = DeathPhase::kBefore;
+	objectColor_.SetColor({ 1.0f, 1.0f, 1.0f, 1.0f }); // White})
 }
 
 void Enemy3D::BehaviorWalkUpdate()

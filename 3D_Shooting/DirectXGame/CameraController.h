@@ -58,8 +58,8 @@ private:
 	CameraMode prevMode_ = CameraMode::kFollow;
 
 	Rect moveableArea_ = { 0.0f, 100.0f, 0.0f, 100.0f, 0.0f, 100.0f }; // these values don't matter
-	Vector3 targetOffset_ = { 0.0f, 50.0f, 0.0f };
-	Vector3 targetRotation_ = { 1.57f, 0.0f, 0.0f };
+	Vector3 targetOffset_ = { 0.0f, 0.0f, 0.0f };
+	Vector3 targetRotation_ = { 0.0f, 0.0f, 0.0f };
 	Vector3 targetCameraPosition_ = {};
 	Vector2 GetMousePosition() const;
 	Vector2 WorldToScreen(const Vector3& worldPos, const Camera& camera, float screenW, float screenH);

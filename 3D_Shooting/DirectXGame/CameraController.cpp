@@ -5,7 +5,8 @@ void CameraController::Initialize(Camera* mainCamera)
 {
 	camera_ = mainCamera;
 	if (camera_) {
-		camera_->rotation_ = { 0.0f, 0.0f, 0.0f };
+		//camera_->rotation_ = { 1.2f, 0.0f, 0.0f };
+		//camera_->translation_ = { 0.0f, 45.0f, -18.0f };
 		camera_->nearZ = 0.1f;
 		camera_->farZ = 20000.0f;
 	}
@@ -87,8 +88,8 @@ void CameraController::Reset()
 {
 	const WorldTransform& targetWorldTransform = target_->GetTransform();
 
-	targetOffset_ = { 0.0f, 50.0f, 0.0f };
-	targetRotation_ = { 1.57f, 0.0f, 0.0f };
+	targetOffset_ = { 0.0f, 35.0f, -15.0f };
+	targetRotation_ = { 1.2f, 0.0f, 0.0f };
 
 	camera_->translation_.x = targetWorldTransform.translation_.x + targetOffset_.x;
 	camera_->translation_.y = targetWorldTransform.translation_.y + targetOffset_.y;

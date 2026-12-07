@@ -87,7 +87,7 @@ private:
 
 	static inline const float kAlertLoseSightTime = 2.0f; // Time in seconds before losing sight of the player
 
-	static inline const float kSightRange = 3.0f;
+	static inline const float kSightRange = 4.0f;
 	static inline const float kSightAngle = 0.52360f; // Half-angle of vision cone (~30 deg, total 60 deg)
 	static inline const float kChaseSpeed = 0.04f;
 	static inline const float kTurnSpeed = 0.1f;

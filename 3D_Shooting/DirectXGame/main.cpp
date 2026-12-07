@@ -1,17 +1,25 @@
 #include <Windows.h>
 #include "KamataEngine.h"
 #include "GameScene.h"
+//#include "GameScene2.h"
+//#include "GameScene3.h"
 #include "TitleScene.h"
+#include "TutorialScene.h"
 
 using namespace KamataEngine;
 
 GameScene* gameScene = nullptr;
 TitleScene* titleScene = nullptr;
+TutorialScene* tutorialScene = nullptr;
 
 enum class Scene {
 	kUnknown = 0,
 	kTitle,
-	kGame,
+	//kStageSelect,
+	kGame1,
+	//kGame2,
+	//kGame3,
+	kTutorial,
 };
 
 Scene scene = Scene::kUnknown;
@@ -32,6 +40,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	scene = Scene::kTitle;
 	titleScene = new TitleScene();
 	titleScene->Initialize();
+
+	//tutorialScene = new TutorialScene();
+	//tutorialScene->Initialize();
 
 
 	while (true) { //エンジンの更新
@@ -69,6 +80,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	delete gameScene;
 	delete titleScene;
+	delete tutorialScene;
 
 	KamataEngine::Finalize();
 	
@@ -84,7 +96,7 @@ void ChangeScene() {
 	switch (scene) {
 	case Scene::kTitle:
 		if (titleScene->IsFinished()) {
-			scene = Scene::kGame;
+			scene = Scene::kGame1;
 
 			delete titleScene;
 			titleScene = nullptr;
@@ -93,15 +105,27 @@ void ChangeScene() {
 			gameScene->Initialize();
 		}
 		break;
+	//case Scene::kStageSelect:
+	//	if (gameScene->IsFinished()) {
+	//		//scene = Scene::kTitle;
+	//
+	//		//delete gameScene;
+	//		//gameScene = nullptr;
+	//		//
+	//		//titleScene = new TitleScene();
+	//		//titleScene->Initialize();
+	//	}
+	//	break;
+	//}
 
-	case Scene::kGame:
+	case Scene::kGame1:
 		if (gameScene->IsFinished()) {
 			scene = Scene::kTitle;
 
 			delete gameScene;
 			gameScene = nullptr;
 
-			titleScene = new TitleScene();
+			titleScene = new TitleScene();	// change to Stage Select
 			titleScene->Initialize();
 		}
 		break;
@@ -114,7 +138,7 @@ void UpdateScene() {
 		titleScene->Update();
 		break;
 
-	case Scene::kGame:
+	case Scene::kGame1:
 		gameScene->Update();
 		break;
 	}
@@ -126,7 +150,7 @@ void DrawScene() {
 		titleScene->Draw();
 		break;
 
-	case Scene::kGame:
+	case Scene::kGame1:
 		gameScene->Draw();
 		break;
 	}

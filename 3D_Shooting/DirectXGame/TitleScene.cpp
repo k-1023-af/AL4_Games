@@ -23,6 +23,15 @@ void TitleScene::Initialize() {
 }
 
 void TitleScene::Update() {
+#ifdef _DEBUG
+	ImGui::Begin("Mouse");
+	ImVec2 mousePos = ImGui::GetMousePos();
+	ImGui::Text("Mouse Position: (%.1f, %.1f)", mousePos.x, mousePos.y);
+	ImGui::End();
+
+	ImGui::Render();
+
+#endif
 	switch (phase_) {
 
 	case Phase::kFadeIn:

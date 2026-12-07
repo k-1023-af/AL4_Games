@@ -58,10 +58,39 @@ private:
 	Fade* fade_ = nullptr;
 
 	//==============================================================================
-	//  Models
+	//  Models / Sprites
 	//==============================================================================
 
 	Model* modelBlock_ = nullptr;
+
+	uint32_t key0_ = 0;
+	uint32_t key1_ = 0;
+	uint32_t jewel0_ = 0;
+	uint32_t jewel1_ = 0;
+	uint32_t attack0_ = 0;
+	uint32_t attack1_ = 0;
+	uint32_t look0_ = 0;
+	uint32_t look1_ = 0;
+
+	Sprite* key0Sprite_ = nullptr;
+	Sprite* key1Sprite_ = nullptr;
+	Sprite* jewel0Sprite_ = nullptr;
+	Sprite* jewel1Sprite_ = nullptr;
+	Sprite* attack0Sprite_ = nullptr;
+	Sprite* attack1Sprite_ = nullptr;
+	Sprite* look0Sprite_ = nullptr;
+	Sprite* look1Sprite_ = nullptr;
+
+	//==============================================================================
+	//  Sound
+	//==============================================================================
+
+	bool hasSoundPlayed_ = false;
+	
+	//int getKeySE_;
+	//int stageBGM_;
+	//int alertBGM_;
+	//int openGateSE_;
 
 	//==============================================================================
 	//  Camera and Debug

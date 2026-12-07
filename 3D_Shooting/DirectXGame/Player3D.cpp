@@ -17,6 +17,8 @@ void Player3D::Initialize(Camera* camera, const Vector3& position)
 
 	//isAiming_ = false;
 
+	karateChopSE_ = Audio::GetInstance()->LoadWave("sounds/karateChop.wav");
+
 	UpdateWorldMatrix();
 }
 
@@ -56,8 +58,8 @@ void Player3D::Update()
 		aimDirection_.y = 0.0f;
 		aimDirection_.z = inputDir.z / len;
 
-		velocity_.x += inputDir.x * kAcceleration;
-		velocity_.z += inputDir.z * kAcceleration;
+		velocity_.x += aimDirection_.x * kAcceleration;
+		velocity_.z += aimDirection_.z * kAcceleration;
 	}
 
 
@@ -320,6 +322,8 @@ void Player3D::TryMeleeAttack(const std::list<Enemy3D*>& enemies)
 				strikeDirection.x /= len;
 				strikeDirection.z /= len;
 			}
+			Audio::GetInstance()->PlayWave(karateChopSE_, false, 0.8f);
+
 			enemy->ApplyKnockback(strikeDirection, kKnockbackForce);
 			break;			// remove break in order to be able to strike multiple foes
 		}

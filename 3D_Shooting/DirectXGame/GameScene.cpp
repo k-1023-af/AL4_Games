@@ -19,6 +19,15 @@ void GameScene::Initialize()
 	mapChipField_->LoadMapChipData("./Resources/stage.csv");
 
 	//==============================================================================
+	//  Sound
+	//==============================================================================
+	
+	//getKeySE_ = Audio::GetInstance()->LoadWave("sounds/getChime.wav");
+	//openGateSE_ = Audio::GetInstance()->LoadWave("sounds/openGate.wav");
+	//stageBGM_ = Audio::GetInstance()->LoadWave("sounds/sneaky.wav");
+	//alertBGM_ = Audio::GetInstance()->LoadWave("sounds/ninja.wav");
+
+	//==============================================================================
 	//  Player
 	//==============================================================================
 	//player_ = new Player3D();
@@ -30,7 +39,37 @@ void GameScene::Initialize()
 	//  Enemy Data
 	//==============================================================================
 
+	//==============================================================================
+	//  HUD
+	//==============================================================================
 
+	key0_ = TextureManager::Load("./Resources/key0.png");
+	key1_ = TextureManager::Load("./Resources/key1.png");
+	jewel0_ = TextureManager::Load("./Resources/jewel0.png");
+	jewel1_ = TextureManager::Load("./Resources/jewel1.png");
+	attack0_ = TextureManager::Load("./Resources/attack0.png");
+	attack1_ = TextureManager::Load("./Resources/attack1.png");
+	look0_ = TextureManager::Load("./Resources/look0.png");
+	look1_ = TextureManager::Load("./Resources/look1.png");
+
+	key0Sprite_ = Sprite::Create(key0_, { 0.0f, 192.0f }, { 1.0f, 1.0f, 1.0f, 0.5f });
+	key1Sprite_ = Sprite::Create(key1_, { 0.0f, 192.0f });
+	jewel0Sprite_ = Sprite::Create(jewel0_, { 0.0f, 288.0f }, { 1.0f, 1.0f, 1.0f, 0.5f });
+	jewel1Sprite_ = Sprite::Create(jewel1_, { 0.0f, 288.0f });
+	attack0Sprite_ = Sprite::Create(attack0_, { 0.0f, 0.0f }, {1.0f, 1.0f, 1.0f, 0.5f});
+	attack1Sprite_ = Sprite::Create(attack1_, { 0.0f, 0.0f });
+	look0Sprite_ = Sprite::Create(look0_, { 0.0f, 96.0f }, { 1.0f, 1.0f, 1.0f, 0.5f });
+	look1Sprite_ = Sprite::Create(look1_, { 0.0f, 96.0f });
+
+
+	key0Sprite_->SetSize({96.0f, 96.0f});
+	key1Sprite_->SetSize({96.0f, 96.0f});
+	jewel0Sprite_->SetSize({96.0f, 96.0f});
+	jewel1Sprite_->SetSize({96.0f, 96.0f});
+	attack0Sprite_->SetSize({96.0f, 96.0f});
+	attack1Sprite_->SetSize({96.0f, 96.0f});
+	look0Sprite_->SetSize({96.0f, 96.0f});
+	look1Sprite_->SetSize({96.0f, 96.0f});
 
 	//==============================================================================
 	//  Camera
@@ -202,6 +241,11 @@ void GameScene::Update()
 
 	ImGui::End();
 
+	ImGui::Begin("Mouse");
+	ImVec2 mousePos = ImGui::GetMousePos();
+	ImGui::Text("Mouse Position: (%.1f, %.1f)", mousePos.x, mousePos.y);
+	ImGui::End();
+
 	ImGui::Render();
 
 #endif
@@ -264,6 +308,31 @@ void GameScene::Draw()
 	//==============================================================================
 	//  Draw HUD
 	//==============================================================================
+
+	
+	if (player_->HasKey()) {
+		key1Sprite_->Draw();
+	}
+	else {
+		key0Sprite_->Draw();
+	}
+	
+	if (player_->HasJewel()) {
+		jewel1Sprite_->Draw();
+	}
+	else {
+		jewel0Sprite_->Draw();
+	}
+	
+	if (player_->IsAttackReady()) {
+		attack1Sprite_->Draw();
+	}
+	else {
+		attack0Sprite_->Draw();
+	}
+	
+	//look0Sprite_->Draw();
+	look1Sprite_->Draw();
 
 	fade_->Draw();
 	Sprite::PostDraw();
