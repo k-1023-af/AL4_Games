@@ -108,7 +108,12 @@ protected:
 	void MoveAndCollide(CollisionMapInfo& info);
 	void MapCollisionX(CollisionMapInfo& info);
 	void MapCollisionZ(CollisionMapInfo& info);
+	void ClampHorizontalSpeed(float maxSpeed);
+	float GetHorizontalSpeed() const;
 	bool ResolveCornerCollision(const Vector3& oldPos, const Vector3& newPos, bool checkX, bool checkZ);
 	Vector3 GetCornerPosition(const Vector3& center, Corner corner) const;
+
+	virtual bool CanUnlockBlocks() const { return false; }
+	virtual void OnUnlockBlock(uint32_t xIndex, uint32_t zIndex) { (void)xIndex; (void)zIndex; }
 };
 

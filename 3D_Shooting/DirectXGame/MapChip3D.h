@@ -11,6 +11,9 @@ enum class MapChipType {
 	kBlock,
 	kPlayer,
 	kEnemy1,
+	kLockedBlock,
+	kKey,
+	kEnemyKey,
 };
 
 struct MapChipData {
@@ -56,6 +59,7 @@ public:
 	//==============================================================================
 	void ResetMapChipData();
 	void LoadMapChipData(const std::string& filePath);
+	void SetMapChipTypeByIndex(uint32_t xIndex, uint32_t zIndex, MapChipType type);
 
 private:
 

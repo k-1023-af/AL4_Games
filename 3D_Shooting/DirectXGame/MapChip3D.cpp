@@ -10,6 +10,9 @@ namespace {
 		{"1", MapChipType::kBlock},
 		{"P", MapChipType::kPlayer},
 		{"E", MapChipType::kEnemy1},
+		{"L", MapChipType::kLockedBlock},
+		{"K", MapChipType::kKey},
+		{"EK", MapChipType::kEnemyKey},
 		// Add more as needed
 	};
 }
@@ -110,5 +113,13 @@ void MapChip3D::LoadMapChipData(const std::string& filePath)
 			//}
 		}
 	}
+
+}
+
+void MapChip3D::SetMapChipTypeByIndex(uint32_t xIndex, uint32_t zIndex, MapChipType type)
+{
+	if (xIndex >= kNumBlockXAxis_ || zIndex >= kNumBlockZAxis_) { return; }
+
+	mapChipData_.mapData[zIndex][xIndex] = type;
 
 }

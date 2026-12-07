@@ -97,10 +97,16 @@ void GameScene::Update()
 	case GameScene::Phase::kPlay:
 		fade_->Update();
 		player_->Update();
+		player_->TryMeleeAttack(enemies_);
 		//modelSkydome_.Update();
 		for (Enemy3D* enemy : enemies_) {
 			if (enemy){
 				enemy->Update();
+			}
+		}
+		for (Key* key : keys_) {
+			if (key) {
+				key->Update();
 			}
 		}
 		targetCamera_->Update();
@@ -248,6 +254,11 @@ void GameScene::Draw()
 		}
 	}
 	player_->Draw(*camera_);
+	for (Key* key : keys_) {
+		if (key && !key->IsDead()) {
+			key->Draw(*camera_);
+		}
+	}
 
 	Sprite::PreDraw();
 	//==============================================================================
@@ -306,6 +317,12 @@ void GameScene::CheckAllCollisions()
 			enemy->OnCollision(player_, this);
 
 			playerAABB = player_->GetAABB(); // Update player's AABB for multiple collisions in the same frame
+		}
+	}
+
+	for (Key* key : keys_) {
+		if (key && !key->IsDead()) {
+			player_->KeyCollision(key);
 		}
 	}
 	////remove fully dead enemies here
@@ -372,6 +389,33 @@ void GameScene::GenerateFieldObjects()
 					enemies_.push_back(enemy);
 					break;
 				}
+				case MapChipType::kKey:
+				{
+					Key* key = new Key();
+					Vector3 spawnPos = mapChipField_->GetMapChipPositionByIndex(j, i);
+					spawnPos.y = 0.5f;
+					key->Initialize(camera_, spawnPos);
+					keys_.push_back(std::move(key));
+					break;
+				}
+				case MapChipType::kEnemyKey:
+				{
+					Vector3 spawnPos = mapChipField_->GetMapChipPositionByIndex(j, i);
+					spawnPos.y = 0.5f;
+
+					Enemy3D* enemy = new Enemy3D();
+					enemy->Initialize(camera_, spawnPos);
+					enemy->SetMapChipField(mapChipField_);
+
+					Key* key = new Key();
+					key->Initialize(camera_, spawnPos);
+
+					enemy->SetHeldKey(key);
+
+					enemies_.push_back(std::move(enemy));
+					keys_.push_back(std::move(key));
+					break;
+				}
 				//case MapChipType::kBlank:
 				//default:
 				//	// nothing to spawn
@@ -415,6 +459,12 @@ GameScene::~GameScene()
 	////	delete newHitEffect;
 	////}
 	//
+
+	for (Key* key : keys_) {
+		delete key;
+	}
+	keys_.clear();
+
 	for (Enemy3D* enemy : enemies_) {
 		delete enemy;
 	}

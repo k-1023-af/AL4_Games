@@ -1,6 +1,7 @@
 #include "Enemy3D.h"
 #include "Player3D.h"
 #include "GameScene.h"
+#include "Key.h"
 
 void Enemy3D::Initialize(Camera* camera, const Vector3& position)
 {
@@ -15,40 +16,62 @@ void Enemy3D::Initialize(Camera* camera, const Vector3& position)
 
 void Enemy3D::Update()
 {
-	
-	if (behaviorRequest_ != Behavior::kUnknown) {
-		behavior_ = behaviorRequest_;
+	if (isDead_) {
+		DropKey();
+		return;
+	}
+
+	CollisionMapInfo info;
+
+	if (isStunned_) {
+		stunTimer_ -= 1.0f / 60.0f;
+		if (stunTimer_ <= 0.0f) {
+			isStunned_ = false;
+		}
+		//UpdateWorldMatrix();
+		//return;		// skips movement/ behavior while stunned
+		// friction after knockback
+		velocity_.x *= (1.0f - 0.15f);
+		velocity_.z *= (1.0f - 0.15f);
+	}
+	else {
+		if (behaviorRequest_ != Behavior::kUnknown) {
+			behavior_ = behaviorRequest_;
+
+			switch (behavior_) {
+			case Behavior::kWalk:
+			default:
+				BehaviorWalkInitialize();
+				break;
+			case Behavior::kAlert:
+				BehaviorAlertInitialize();
+				break;
+			case Behavior::kDeath:
+				BehaviorDeathInitialize();
+				break;
+			}
+
+			behaviorRequest_ = Behavior::kUnknown;
+		}
 
 		switch (behavior_) {
 		case Behavior::kWalk:
 		default:
-			BehaviorWalkInitialize();
+			BehaviorWalkUpdate();
 			break;
 		case Behavior::kAlert:
-			BehaviorAlertInitialize();
+			BehaviorAlertUpdate();
 			break;
 		case Behavior::kDeath:
-			BehaviorDeathInitialize();
+			BehaviorDeathUpdate();
+			deathPhase_ = DeathPhase::kAnimation;
 			break;
 		}
 
-		behaviorRequest_ = Behavior::kUnknown;
 	}
-
-	switch (behavior_) {
-	case Behavior::kWalk:
-	default:
-		BehaviorWalkUpdate();
-		break;
-	case Behavior::kAlert:
-		BehaviorAlertUpdate();
-		break;
-	case Behavior::kDeath:
-		BehaviorDeathUpdate();
-		deathPhase_ = DeathPhase::kAnimation;
-		break;
-	}
-
+	
+	MoveAndCollide(info);
+	UpdateWorldMatrix();
 }
 
 void Enemy3D::Draw(Camera& camera)
@@ -127,6 +150,56 @@ void Enemy3D::OnCollision(const Player3D* player, GameScene* gamescene)
 
 	gamescene->CreateHitEffect(effectPos);
 
+}
+
+Vector3 Enemy3D::GetForwardDirection() const
+{
+	//switch (lookDirection_) {
+	//case LookDirection::kFront: return { 0.0f, 0.0f, -1.0f };
+	//case LookDirection::kBack:	return { 0.0f, 0.0f, 1.0f };
+	//case LookDirection::kRight: return { 1.0f, 0.0f, 0.0f };
+	//case LookDirection::kLeft:	return { -1.0f, 0.0f, 0.0f };
+	//default:					return { 0.0f, 0.0f, -1.0f };	// default is kFront
+	//}
+
+	return { std::sinf(
+		transform_.rotation_.y), 
+		0.0f, 
+		std::cosf(transform_.rotation_.y)
+	};
+}
+
+void Enemy3D::ApplyKnockback(const Vector3& direction, float force)
+{
+	velocity_.x = direction.x * force;
+	velocity_.z = direction.z * force;
+	SetStunned(true);		// Triggers stun + drops key (if held)
+}
+
+void Enemy3D::SetHeldKey(Key* key)
+{
+	heldKey_ = key;
+	if (heldKey_) {
+		heldKey_->SetHolder(this);
+	}
+}
+
+void Enemy3D::DropKey()
+{
+	if (heldKey_) {
+		heldKey_->Drop(transform_.translation_);
+		heldKey_ = nullptr;
+	}
+}
+
+void Enemy3D::SetStunned(bool stunned)
+{
+	isStunned_ = stunned;
+	if (isStunned_) {
+		stunTimer_ = 3.0f;		// 3 seconds??
+		///velocity_ = { 0.0f, 0.0f ,0.0f };
+		DropKey();
+	}
 }
 
 void Enemy3D::BehaviorWalkInitialize()
@@ -208,6 +281,7 @@ void Enemy3D::BehaviorAlertUpdate()
 	Vector3 toPlayer = Subtract(playerPos, myPos);
 	toPlayer.y = 0.0f; // Ignore vertical difference for direction
 
+
 	float distance = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
 	if (distance > 0.001f) {
 		Vector3 dir = { toPlayer.x / distance, 0.0f, toPlayer.z / distance }; // Normalize
@@ -225,13 +299,12 @@ void Enemy3D::BehaviorAlertUpdate()
 		}
 		transform_.rotation_.y += angleDiff * kTurnSpeed; // Smoothly turn towards player
 
+
 		// Move towards player
 		const float stopDistance = 1.2f; // Stop a bit before reaching the player
 		if (distance > stopDistance) {
 			velocity_.x = dir.x * kChaseSpeed;
 			velocity_.z = dir.z * kChaseSpeed;
-			transform_.translation_.x += velocity_.x;
-			transform_.translation_.z += velocity_.z;
 		}
 		else {
 			velocity_ = { 0.0f, 0.0f, 0.0f };
@@ -284,6 +357,44 @@ void Enemy3D::BehaviorDeathUpdate()
 	}
 
 
+}
+
+void Enemy3D::ResolveEnemyCollision(Enemy3D* other)
+{
+	if (!other || other == this || isDead_ || other->IsDead()) { return; }
+
+	AABB boxA = GetAABB();
+	AABB boxB = other->GetAABB();
+
+	if (!IsCollisionAABB(boxA, boxB)) { return; }
+
+	float overlapLeft = boxA.max.x - boxB.min.x;
+	float overlapRight = boxB.max.x - boxA.min.x;
+	float overlapFront = boxA.max.z - boxB.min.z;
+	float overlapBack = boxB.max.z - boxA.min.z;
+
+	float minOverlapX = (overlapLeft < overlapRight) ? -overlapLeft : overlapRight;
+	float minOverlapZ = (overlapFront < overlapBack) ? -overlapFront : overlapBack;
+
+	CollisionMapInfo info;
+	if (std::abs(minOverlapX) < std::abs(minOverlapZ)) {
+		float halfPush = minOverlapX * 0.5f;
+		transform_.translation_.x += halfPush;
+		other->transform_.translation_.x -= halfPush;
+
+		MapCollisionX(info);
+		other->MapCollisionX(info);
+	}
+	else {
+		float halfPush = minOverlapZ * 0.5f;
+		transform_.translation_.z += halfPush;
+		other->transform_.translation_.z -= halfPush;
+
+		MapCollisionZ(info);
+		other->UpdateWorldMatrix();
+	}
+	UpdateWorldMatrix();
+	other->UpdateWorldMatrix();
 }
 
 bool Enemy3D::CanSeePlayer() const

@@ -35,6 +35,14 @@ public:
 
 	void OnCollision(const Player3D* player, GameScene* gamescene);
 	void SetTarget(const Player3D* target) { target_ = target; }
+
+	Vector3 GetForwardDirection() const;
+	void ApplyKnockback(const Vector3& direction, float force);
+
+	void SetHeldKey(Key* key);
+	void DropKey();
+	bool IsStunned() const { return isStunned_; }
+	void SetStunned(bool stunned);
 	
 	Behavior behavior_ = Behavior::kWalk;
 	Behavior behaviorRequest_ = Behavior::kUnknown;
@@ -43,6 +51,7 @@ public:
 private:
 
 	const Player3D* target_ = nullptr;
+	Key* heldKey_ = nullptr;
 
 	//=========================================================================
 	// Behavior
@@ -54,6 +63,8 @@ private:
 	void BehaviorDeathInitialize();
 	void BehaviorDeathUpdate();
 
+	void ResolveEnemyCollision(Enemy3D* other);
+
 	bool CanSeePlayer() const;
 	bool HasLineOfSightTo(const Vector3& targetPosition) const;
 	
@@ -62,6 +73,9 @@ private:
 	float animDuration_ = 20.0f;
 	float lingerDuration_ = 20.0f;
 	uint32_t deathParameter_ = 0;
+
+	bool isStunned_ = false;
+	float stunTimer_ = 0.0f;
 
 	//=========================================================================
 	// Constants

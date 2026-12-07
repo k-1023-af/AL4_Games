@@ -141,6 +141,21 @@ void Entity::MapCollisionZ(CollisionMapInfo& info)
 	}
 }
 
+void Entity::ClampHorizontalSpeed(float maxSpeed)
+{
+	float speed = GetHorizontalSpeed();
+	if (speed > maxSpeed && speed > 0.0001f) {
+		float scale = maxSpeed / speed;
+		velocity_.x *= scale;
+		velocity_.z *= scale;
+	}
+}
+
+float Entity::GetHorizontalSpeed() const
+{
+	return std::sqrtf((velocity_.x * velocity_.x) + (velocity_.z * velocity_.z));
+}
+
 bool Entity::ResolveCornerCollision(const Vector3& oldPos, const Vector3& newPos, bool checkX, bool checkZ)
 {
 	MapChip3D::IndexSet oldIdx = mapChipField_->GetMapChipIndexByPosition(oldPos);
@@ -150,10 +165,19 @@ bool Entity::ResolveCornerCollision(const Vector3& oldPos, const Vector3& newPos
 	if (oldIdx.xIndex == newIdx.xIndex && oldIdx.zIndex == newIdx.zIndex)
 		return false;
 
-	// The cell we are entering
 	MapChipType entered = mapChipField_->GetMapChipTypeByIndex(newIdx.xIndex, newIdx.zIndex);
-	if (entered != MapChipType::kBlock)
+	if (entered == MapChipType::kLockedBlock) {
+		if (CanUnlockBlocks()) {
+			mapChipField_->SetMapChipTypeByIndex(newIdx.xIndex, newIdx.zIndex, MapChipType::kBlank);
+			OnUnlockBlock(newIdx.xIndex, newIdx.zIndex);
+			return false;
+		}
+		// push back like normal wall if not holding key
+	}
+	else if (entered != MapChipType::kBlock) {
 		return false;
+	}
+
 
 	// We hit a solid cell → snap back to the edge of the *previous* cell
 	MapChip3D::Rect rect = mapChipField_->GetRectByIndex(oldIdx.xIndex, oldIdx.zIndex);

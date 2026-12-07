@@ -2,6 +2,7 @@
 #include "WorldUpdate.h"
 #include "Player3D.h"
 #include "Enemy3D.h"
+#include "Key.h"
 #include "MapChip3D.h"
 #include "CameraController.h"
 #include "Fade.h"
@@ -43,6 +44,7 @@ private:
 	//==============================================================================
 	std::list<Enemy3D*> enemies_;
 	//std::list<HitEffect*> hitEffects_;
+	std::list<Key*> keys_;
 	std::vector<std::vector<bool>> isVisible_;
 	std::vector<std::vector<WorldTransform*>> worldTransformBlocks_;
 

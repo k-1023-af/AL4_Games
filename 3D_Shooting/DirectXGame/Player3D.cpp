@@ -1,6 +1,7 @@
 #include "Player3D.h"
 #include "MapChip3D.h"
 #include "Enemy3D.h"
+#include "Key.h"
 
 void Player3D::Initialize(Camera* camera, const Vector3& position)
 {
@@ -40,30 +41,25 @@ void Player3D::Update()
 	//==============================================================================
 	//	  [1] movement input	 
 	//==============================================================================
-	if (Input::GetInstance()->PushKey(DIK_W)) {
-		velocity_.z += kAcceleration;
+	
+	Vector3 inputDir = { 0.0f, 0.0f ,0.0f };
+
+	if (Input::GetInstance()->PushKey(DIK_D)) inputDir.x += 1.0f;
+	if (Input::GetInstance()->PushKey(DIK_A)) inputDir.x -= 1.0f;
+	if (Input::GetInstance()->PushKey(DIK_W)) inputDir.z += 1.0f;
+	if (Input::GetInstance()->PushKey(DIK_S)) inputDir.z -= 1.0f;
+
+	if (inputDir.x != 0.0f || inputDir.z != 0.0f) {
+		// Normalize so diagonal is not faster
+		float len = std::sqrt(inputDir.x * inputDir.x + inputDir.z * inputDir.z);
+		aimDirection_.x = inputDir.x / len;
+		aimDirection_.y = 0.0f;
+		aimDirection_.z = inputDir.z / len;
+
+		velocity_.x += inputDir.x * kAcceleration;
+		velocity_.z += inputDir.z * kAcceleration;
 	}
 
-	if (Input::GetInstance()->PushKey(DIK_S)) {
-		velocity_.z -= kAcceleration;
-	}
-
-	if (Input::GetInstance()->PushKey(DIK_D)) {
-		velocity_.x += kAcceleration;
-		//if (lrDirection_ != LRDirection::kRight) {
-		//	lrDirection_ = LRDirection::kRight;
-		//	turnFirstRotationY_ = playerTransform_.rotation_.y;
-		//	turnTimer_ = kTimeTurn;
-		//}
-	}
-	if (Input::GetInstance()->PushKey(DIK_A)) {
-		velocity_.x -= kAcceleration;
-		//if (lrDirection_ != LRDirection::kLeft) {
-		//	lrDirection_ = LRDirection::kLeft;
-		//	turnFirstRotationY_ = playerTransform_.rotation_.y;
-		//	turnTimer_ = kTimeTurn;
-		//}
-	}
 
 	if (velocity_.x != 0) {
 		velocity_.x *= (1.0f - kAttenuation);
@@ -72,8 +68,7 @@ void Player3D::Update()
 		velocity_.z *= (1.0f - kAttenuation);
 	}
 
-	velocity_.x = std::clamp(velocity_.x, -kLimitRunSpeed, kLimitRunSpeed);
-	velocity_.z = std::clamp(velocity_.z, -kLimitRunSpeed, kLimitRunSpeed);
+	ClampHorizontalSpeed(kLimitRunSpeed);
 
 ////------------------------------------////
 //	[2]collision detection with movement  //
@@ -165,8 +160,12 @@ void Player3D::Draw(Camera& camera)
 	//
 	//	// Full-length faint guide
 		Vector3 fullEnd = Add(start, Multiply(aimDirection_, kArrowLength));
+		Vector4 arrowColor = canBackAttack_ 
+			? Vector4{1.0f, 0.8f, 0.0f, 1.0f}		// Yellow: can Attack!
+			: Vector4{ 0.4f, 0.4f, 0.4f, 0.6f };	// Grey: can see range
+
 		PrimitiveDrawer::GetInstance()->DrawLine3d(
-			start, fullEnd, { 0.4f, 0.4f, 0.4f, 0.6f });   // grey guide
+			start, fullEnd, arrowColor);   // grey guide
 	//
 	//	// Charge fill (grows with chargePower_)
 	//	float chargeT = std::clamp(chargePower_, 0.0f, 1.0f);
@@ -242,6 +241,89 @@ void Player3D::EnemyCollision(Enemy3D* enemy)
 	MapCollisionZ(info);
 
 	UpdateWorldMatrix();
+}
+
+void Player3D::KeyCollision(Key* key)
+{
+	if (!key || key->IsDead() || key->IsHeld()) { return; }
+
+	AABB playerBox = GetAABB();
+	AABB keyBox = key->GetAABB();
+
+	bool isOverlapping = 
+		(playerBox.min.x <= keyBox.max.x && playerBox.max.x >= keyBox.min.x) &&
+		(playerBox.min.y <= keyBox.max.y && playerBox.max.y >= keyBox.min.y) &&
+		(playerBox.min.z <= keyBox.max.z && playerBox.max.z >= keyBox.min.z);
+
+	if (isOverlapping) {
+		hasKey_ = true;
+		key->OnPickup();
+	}
+}
+
+bool Player3D::CanBackAttack(const Enemy3D* enemy) const
+{
+	
+	if (!enemy || enemy->IsDead()) { return false; }
+
+	Vector3 playerPos = transform_.translation_;
+	Vector3 enemyPos = enemy->GetTransform().translation_;
+
+	Vector3 enemyToPlayer = {		// line from enemy to player
+		playerPos.x - enemyPos.x, 
+		0.0f, 
+		playerPos.z - enemyPos.z 
+	};
+
+	float distanceSquared = (enemyToPlayer.x * enemyToPlayer.x) + (enemyToPlayer.z * enemyToPlayer.z);
+	if (distanceSquared > (kArrowLength * kArrowLength) || distanceSquared < 0.0001f) {
+		return false;
+	}
+
+	float length = std::sqrt(distanceSquared);
+	Vector3 directionToPlayer = { enemyToPlayer.x / length, 0.0f, enemyToPlayer.z / length };
+	Vector3 enemyForward = enemy->GetForwardDirection();
+
+	// is behind enemy check
+	float behindDot = (enemyForward.x * directionToPlayer.x) + (enemyForward.z * directionToPlayer.z);
+	if (behindDot > kBackAttackDotThreshold) {
+		return false;
+	}
+
+	// is player aiming at enemy
+	Vector3 directionToEnemy = { -directionToPlayer.x, 0.0f, -directionToPlayer.z };
+	float aimDot = (aimDirection_.x * directionToEnemy.x) + (aimDirection_.z * directionToEnemy.z);
+	return aimDot > 0.5f;
+}
+
+void Player3D::TryMeleeAttack(const std::list<Enemy3D*>& enemies)
+{
+	canBackAttack_ = false;
+	for (Enemy3D* enemy : enemies) {
+		if (CanBackAttack(enemy)) {
+			canBackAttack_ = true;
+			break;
+		}
+	}
+
+	bool isAttackPressed = Input::GetInstance()->IsTriggerMouse(0);
+
+	if (!isAttackPressed) { return; }
+
+	for (const auto& enemy : enemies) {
+		if (CanBackAttack(enemy)) {
+			Vector3 strikeDirection = {
+				enemy->GetTransform().translation_.x - transform_.translation_.x, 0.0f, enemy->GetTransform().translation_.z - transform_.translation_.z
+			};
+			float len = std::sqrtf(strikeDirection.x * strikeDirection.x + strikeDirection.z * strikeDirection.z);
+			if (len > 0.0001f) {
+				strikeDirection.x /= len;
+				strikeDirection.z /= len;
+			}
+			enemy->ApplyKnockback(strikeDirection, kKnockbackForce);
+			break;			// remove break in order to be able to strike multiple foes
+		}
+	}
 }
 
 
