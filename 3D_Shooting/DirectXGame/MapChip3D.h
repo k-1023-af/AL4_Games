@@ -14,6 +14,7 @@ enum class MapChipType {
 	kLockedBlock,
 	kKey,
 	kEnemyKey,
+	kJewel
 };
 
 struct MapChipData {

@@ -13,6 +13,7 @@ namespace {
 		{"L", MapChipType::kLockedBlock},
 		{"K", MapChipType::kKey},
 		{"EK", MapChipType::kEnemyKey},
+		{"J", MapChipType::kJewel},
 		// Add more as needed
 	};
 }
