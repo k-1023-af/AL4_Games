@@ -12,11 +12,6 @@ public:
 	void Update();
 	void Draw();
 
-	//Request GetRequest() const override { return request_; }
-
-	//void ClearRequest() override { request_ = Request::None; }
-	//void SetShowGameover(bool v) { showGameOver_ = v; }
-
 	TitleScene();
 	~TitleScene();
 
@@ -25,23 +20,34 @@ public:
 		kMain,
 		kFadeOut,
 	};
+	enum class NextScene {
+		kNone,
+		kGame,
+		kTutorial
+	};
+
+	NextScene GetNextScene() const { return nextScene_; }
 
 	bool IsFinished() const { return isFinished_; }
 
 private:
+	NextScene nextScene_ = NextScene::kNone;
+
 	Phase phase_ = Phase::kFadeIn;
 
 	Camera camera_;
+	Fade* fade_;
+	Sprite* backgroundSprite_;
+	Sprite* startButton_;
+	Sprite* tutorialButton_;
 
-
-	Fade* fade_ = nullptr;
+	uint32_t titleHandle_;
+	uint32_t startHandle_;
+	uint32_t tutorialHandle_;
 
 	bool isFinished_ = false;
-
-	//Request request_ = Request::None;
-	//bool showGameOver_ = false;
-
-	// Resource related
+	bool canStart_ = false;
+	bool canTutorial_ = false;
 
 };
 

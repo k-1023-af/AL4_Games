@@ -5,17 +5,12 @@
 void TitleScene::Initialize() {
 	camera_.Initialize();
 
-	// Resource initiate
-	//titleModel_ = Model::CreateFromOBJ("title", true);
-	//playerModel_ = Model::CreateFromOBJ("player", true);
-	//
-	//titleWorldTransform.Initialize();
-	//titleWorldTransform.rotation_ = { std::numbers::pi_v<float> / 2.0f, std::numbers::pi_v<float>, 0.0f };
-	//titleWorldTransform.translation_ = titlePosition;
-	//
-	//playerWorldTransform.Initialize();
-	//playerWorldTransform.translation_ = playerPosition;
-	//playerWorldTransform.rotation_.y = std::numbers::pi_v<float>;
+	titleHandle_ = TextureManager::Load("titleBackground.png");
+	startHandle_ = TextureManager::Load("startButton.png");
+	tutorialHandle_ = TextureManager::Load("tutorialButton.png");
+	backgroundSprite_ = Sprite::Create(titleHandle_, { 0.0f, 0.0f });
+	startButton_ = Sprite::Create(startHandle_, { 0.0f, 0.0f });
+	tutorialButton_ = Sprite::Create(tutorialHandle_, { 0.0f, 0.0f });
 
 	fade_ = new Fade();
 	fade_->Initialize();
@@ -32,6 +27,7 @@ void TitleScene::Update() {
 	ImGui::Render();
 
 #endif
+
 	switch (phase_) {
 
 	case Phase::kFadeIn:
@@ -40,11 +36,34 @@ void TitleScene::Update() {
 		}
 		break;
 	case Phase::kMain:
+	{
+		POINT mousePt;
+		GetCursorPos(&mousePt);
+		ScreenToClient(GetActiveWindow(), &mousePt);
+		float mx = static_cast<float>(mousePt.x);
+		float my = static_cast<float>(mousePt.y);
+
+		canStart_ = (mx >= 876.0f && mx <= 1168.0f && my >= 339.0f && my <= 460.0f);
+		canTutorial_ = (mx >= 876.0f && mx <= 1168.0f && my >= 500.0f && my <= 624.0f);
+
 		if (Input::GetInstance()->PushKey(DIK_SPACE)) {
+			nextScene_ = NextScene::kGame;
+			fade_->Start(Fade::Status::FadeOut, 1.0f);
+			phase_ = Phase::kFadeOut;
+		}
+
+		if (canStart_ && Input::GetInstance()->IsPressMouse(0)) {
+			nextScene_ = NextScene::kGame;
+			fade_->Start(Fade::Status::FadeOut, 1.0f);
+			phase_ = Phase::kFadeOut;
+		}
+		if (canTutorial_ && Input::GetInstance()->IsPressMouse(0)) {
+			nextScene_ = NextScene::kTutorial;
 			fade_->Start(Fade::Status::FadeOut, 1.0f);
 			phase_ = Phase::kFadeOut;
 		}
 		break;
+	}
 	case Phase::kFadeOut:
 		if (fade_->IsFinished()) {
 			isFinished_ = true;
@@ -53,24 +72,23 @@ void TitleScene::Update() {
 	}
 
 	camera_.UpdateMatrix();
-	//worldUpdater_.Update(titleWorldTransform);
-	//worldUpdater_.Update(playerWorldTransform);
-	//
-	//titleWorldTransform.translation_.y += titleLevitate;
-	//titleWorldTransform.rotation_.x -= 2 * titleLevitate;
-	//
-	//if (titleWorldTransform.translation_.y > 0.52f) {
-	//	titleLevitate *= -1;
-	//}
-	//if (titleWorldTransform.translation_.y < 0.33f) {
-	//	titleLevitate *= -1;
-	//}
+
 	fade_->Update();
 }
 
 void TitleScene::Draw() {
-	//titleModel_->Draw(titleWorldTransform, camera_);
-	//playerModel_->Draw(playerWorldTransform, camera_);
+
+	Sprite::PreDraw();
+	backgroundSprite_->Draw();
+
+	if (canStart_) {
+		startButton_->Draw();
+	}
+	if (canTutorial_) {
+		tutorialButton_->Draw();
+	}
+
+	Sprite::PostDraw();
 
 	switch (phase_) {
 
@@ -78,9 +96,9 @@ void TitleScene::Draw() {
 		fade_->Draw();
 		break;
 	case Phase::kMain:
-		if (Input::GetInstance()->PushKey(DIK_SPACE)) {
-			isFinished_ = true;
-		}
+		//if (Input::GetInstance()->PushKey(DIK_SPACE)) {
+		//	isFinished_ = true;
+		//}
 		break;
 	case Phase::kFadeOut:
 		fade_->Draw();
@@ -93,5 +111,10 @@ TitleScene::TitleScene()
 }
 
 TitleScene::~TitleScene() {
+
+	delete backgroundSprite_;
+	delete startButton_;
+	delete tutorialButton_;
+
 	delete fade_;
 }

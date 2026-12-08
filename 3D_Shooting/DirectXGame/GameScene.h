@@ -91,12 +91,21 @@ private:
 	//  Sound
 	//==============================================================================
 
+	enum class BGMState {
+		kNone,
+		kSneaky,
+		kAlert,
+	};
+	BGMState currentBGM_ = BGMState::kNone;
+
 	bool hasSoundPlayed_ = false;
 	
-	//int getKeySE_;
-	//int stageBGM_;
-	//int alertBGM_;
-	//int openGateSE_;
+	uint32_t sneakyBGM_;
+	uint32_t alertBGM_;
+	uint32_t clearSE_;
+	uint32_t gameOver_;
+
+	uint32_t bgmVoiceHandle_ = 0;
 
 	//==============================================================================
 	//  Camera and Debug

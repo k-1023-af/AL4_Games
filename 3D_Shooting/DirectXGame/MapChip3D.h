@@ -89,8 +89,8 @@ private:
 	static inline const float kBlockHeight_ = 1.0f; // Height of a single block
 	static inline const float kBlockDepth_ = 1.0f;  // Depth of a single block
 	
-	static inline const uint32_t kNumBlockXAxis_ = 20; // Number of blocks along the X-axis
+	static inline const uint32_t kNumBlockXAxis_ = 60; // Number of blocks along the X-axis
 	static inline const uint32_t kNumBlockYAxis_ = 20; // Number of blocks along the Y-axis
-	static inline const uint32_t kNumBlockZAxis_ = 20; // Number of blocks along the Z-axis
+	static inline const uint32_t kNumBlockZAxis_ = 40; // Number of blocks along the Z-axis
 };
 

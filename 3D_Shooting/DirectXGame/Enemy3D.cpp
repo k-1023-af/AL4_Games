@@ -14,6 +14,7 @@ void Enemy3D::Initialize(Camera* camera, const Vector3& position)
 	transform_.scale_ = { 0.5f, 0.5f, 0.5f };
 	objectColor_.SetColor({1.0f, 1.0f, 1.0f, 1.0f});
 
+
 	UpdateWorldMatrix();
 }
 
@@ -158,16 +159,7 @@ void Enemy3D::OnCollision(const Player3D* player, GameScene* gamescene)
 	(void)gamescene;
 
 	if (behavior_ == Behavior::kDeath) { return; }
-	//if (!(player->IsAttack() && player->attackPhase_ == Player::LRDirection::kRush)) { return; }
 
-	//const bool playerAttackingRight = (player->GetLRDirection() == Player::LRDirection::kRight);
-
-	//bool isFrontHit = false;
-
-	//if (isFrontHit) { return; }
-	//
-	//isCollisionDisabled_ = true;
-	// Trigger alert and chase behavior
 	if (behavior_ != Behavior::kAlert) {
 		behaviorRequest_ = Behavior::kAlert;
 	}
@@ -184,14 +176,6 @@ void Enemy3D::OnCollision(const Player3D* player, GameScene* gamescene)
 
 Vector3 Enemy3D::GetForwardDirection() const
 {
-	//switch (lookDirection_) {
-	//case LookDirection::kFront: return { 0.0f, 0.0f, -1.0f };
-	//case LookDirection::kBack:	return { 0.0f, 0.0f, 1.0f };
-	//case LookDirection::kRight: return { 1.0f, 0.0f, 0.0f };
-	//case LookDirection::kLeft:	return { -1.0f, 0.0f, 0.0f };
-	//default:					return { 0.0f, 0.0f, -1.0f };	// default is kFront
-	//}
-
 	return { std::sinf(
 		transform_.rotation_.y), 
 		0.0f, 

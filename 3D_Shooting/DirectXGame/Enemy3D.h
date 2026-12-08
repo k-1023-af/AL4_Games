@@ -111,10 +111,8 @@ private:
 	//=========================================================================
 	// Constants
 	//=========================================================================
-	//static inline const float kWalkSpeed_ = 0.05f;
 	static inline const float kWalkMotionAngleStart = 60.0f;
 	static inline const float kWalkMotionAngleEnd = 90.0f;
-	//static inline const float kWalkMotionTime = 1.0f;
 
 	static inline const float kAlertLoseSightTime = 2.0f; // Time in seconds before losing sight of the player
 

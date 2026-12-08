@@ -11,7 +11,6 @@ void Player3D::Initialize(Camera* camera, const Vector3& position)
 
 	model_ = Model::CreateFromOBJ("player", true);
 	//modelAttack_ = Model::CreateFromOBJ("attack", true);
-	//wtAttack_.Initialize();
 
 	objectColor_.SetColor(normalColor_);
 
@@ -200,22 +199,14 @@ void Player3D::Draw(Camera& camera)
 		PrimitiveDrawer::GetInstance()->DrawLine3d(
 			start, fullEnd, arrowColor);   // grey guide
 	
-	//==============================================================================
-	//  Player Attack
-	//==============================================================================
-
-
 }
+
+//==============================================================================
+//  Player Collision
+//==============================================================================
 
 void Player3D::EnemyCollision(Enemy3D* enemy)
 {
-	//if (IsAttack()) { return; }
-	//
-	//DebugText::GetInstance()->ConsolePrintf("HIT!\n");
-	//(void)enemy;
-	//transform_.translation_.y += 2.0f;
-	//isDead_ = true;
-
 	if (!enemy || enemy->IsDead()) { return; }
 
 	AABB playerBox = GetAABB();
@@ -284,23 +275,9 @@ void Player3D::JewelCollision(Jewel* jewel)
 	}
 }
 
-//void Player3D::GateCollision(KeyGate* gate)
-//{
-//	if (!gate || gate->IsDead()) { return; }
-//
-//	AABB playerBox = GetAABB();
-//	AABB gateBox = gate->GetAABB();
-//
-//	bool isOverlapping =
-//		(playerBox.min.x <= gateBox.max.x && playerBox.max.x >= gateBox.min.x) &&
-//		(playerBox.min.y <= gateBox.max.y && playerBox.max.y >= gateBox.min.y) &&
-//		(playerBox.min.z <= gateBox.max.z && playerBox.max.z >= gateBox.min.z);
-//
-//	if (isOverlapping) {
-//		hasJewel_ = true;
-//		gate->OnContact();
-//	}
-//}
+//==============================================================================
+//  Player Attack
+//==============================================================================
 
 bool Player3D::CanBackAttack(const Enemy3D* enemy) const
 {

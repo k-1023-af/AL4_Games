@@ -23,10 +23,14 @@ void GameScene::Initialize()
 	//  Sound
 	//==============================================================================
 	
-	//getKeySE_ = Audio::GetInstance()->LoadWave("sounds/getChime.wav");
-	//openGateSE_ = Audio::GetInstance()->LoadWave("sounds/openGate.wav");
-	//stageBGM_ = Audio::GetInstance()->LoadWave("sounds/sneaky.wav");
-	//alertBGM_ = Audio::GetInstance()->LoadWave("sounds/ninja.wav");
+	clearSE_ = Audio::GetInstance()->LoadWave("sounds/clear.wav");
+	gameOver_ = Audio::GetInstance()->LoadWave("sounds/gameOver.wav");
+
+	alertBGM_ = Audio::GetInstance()->LoadWave("sounds/ninja.wav");
+	sneakyBGM_ = Audio::GetInstance()->LoadWave("sounds/sneaky.wav");
+
+	bgmVoiceHandle_ = Audio::GetInstance()->PlayWave(sneakyBGM_, true, 0.5f);
+	currentBGM_ = BGMState::kSneaky;
 
 	//==============================================================================
 	//  HUD
@@ -41,14 +45,14 @@ void GameScene::Initialize()
 	look0_ = TextureManager::Load("./Resources/look0.png");
 	look1_ = TextureManager::Load("./Resources/look1.png");
 
-	key0Sprite_ = Sprite::Create(key0_, { 0.0f, 192.0f }, { 1.0f, 1.0f, 1.0f, 0.5f });
-	key1Sprite_ = Sprite::Create(key1_, { 0.0f, 192.0f });
-	jewel0Sprite_ = Sprite::Create(jewel0_, { 0.0f, 288.0f }, { 1.0f, 1.0f, 1.0f, 0.5f });
-	jewel1Sprite_ = Sprite::Create(jewel1_, { 0.0f, 288.0f });
-	attack0Sprite_ = Sprite::Create(attack0_, { 0.0f, 0.0f }, {1.0f, 1.0f, 1.0f, 0.5f});
-	attack1Sprite_ = Sprite::Create(attack1_, { 0.0f, 0.0f });
-	look0Sprite_ = Sprite::Create(look0_, { 0.0f, 96.0f }, { 1.0f, 1.0f, 1.0f, 0.5f });
-	look1Sprite_ = Sprite::Create(look1_, { 0.0f, 96.0f });
+	key0Sprite_ = Sprite::Create(key0_, { 0.0f, 318.0f }, { 1.0f, 1.0f, 1.0f, 0.25f });
+	key1Sprite_ = Sprite::Create(key1_, { 0.0f, 318.0f });
+	jewel0Sprite_ = Sprite::Create(jewel0_, { 0.0f, 414.0f }, { 1.0f, 1.0f, 1.0f, 0.25f });
+	jewel1Sprite_ = Sprite::Create(jewel1_, { 0.0f, 414.0f });
+	attack0Sprite_ = Sprite::Create(attack0_, { 0.0f, 126.0f }, {1.0f, 1.0f, 1.0f, 0.25f});
+	attack1Sprite_ = Sprite::Create(attack1_, { 0.0f, 126.0f });
+	look0Sprite_ = Sprite::Create(look0_, { 0.0f, 222.0f }, { 1.0f, 1.0f, 1.0f, 0.25f });
+	look1Sprite_ = Sprite::Create(look1_, { 0.0f, 222.0f });
 
 
 	key0Sprite_->SetSize({96.0f, 96.0f});
@@ -71,11 +75,6 @@ void GameScene::Initialize()
 	camera_->farZ = 20000.0f;
 
 	PrimitiveDrawer::GetInstance()->SetCamera(camera_);
-	/*debugCamera_ = new DebugCamera(1280, 720);
-	debugCamera_->SetNearZ(0.1f);
-	debugCamera_->SetFarZ(20000.0f);
-	AxisIndicator::GetInstance()->SetVisible(false);
-	AxisIndicator::GetInstance()->SetTargetCamera(&debugCamera_->GetCamera());*/
 
 	GenerateFieldObjects();
 
@@ -93,25 +92,34 @@ void GameScene::Initialize()
 
 void GameScene::Update()
 {
-	//==============================================================================
-	//  Update MapChip Data
-	//==============================================================================
 
 	//==============================================================================
-	//  Update Sky + Background
+	//  Update Sound
 	//==============================================================================
+	// Determine whether any active enemy is in the alert/chasing phase
+	bool isAnyEnemyAlert = false;
+	if (phase_ == Phase::kPlay || phase_ == Phase::kGoalReveal) {
+		for (Enemy3D* enemy : enemies_) {
+			if (enemy && enemy->IsChasingPlayer()) {
+				isAnyEnemyAlert = true;
+				break;
+			}
+		}
+	}
 
-	//==============================================================================
-	//  Update HUD
-	//==============================================================================
+	BGMState desiredBGM = isAnyEnemyAlert ? BGMState::kAlert : BGMState::kSneaky;
+	if (desiredBGM != currentBGM_) {
+		Audio::GetInstance()->StopWave(bgmVoiceHandle_);
+		uint32_t nextSound = (desiredBGM == BGMState::kAlert) ? alertBGM_ : sneakyBGM_;
 
-	//==============================================================================
-	//  Update Player
-	//==============================================================================
+		bgmVoiceHandle_ = Audio::GetInstance()->PlayWave(nextSound, true, 0.5f);
+		currentBGM_ = desiredBGM;
 
-	//==============================================================================
-	//  Update Enemies
-	//==============================================================================
+		//if (gameOver_) {
+		//	Audio::GetInstance()->StopWave(bgmVoiceHandle_);
+		//}
+	}
+
 	// 
 	//==============================================================================
 	//  Update Phase
@@ -125,10 +133,16 @@ void GameScene::Update()
 	case GameScene::Phase::kPlay:
 	{
 		fade_->Update();
+
+		//==============================================================================
+		//  Update Player
+		//==============================================================================
 		player_->Update();
 		player_->TryMeleeAttack(enemies_);
 
-		//modelSkydome_.Update();
+		//==============================================================================
+		//  Update Enemies + Items
+		//==============================================================================
 
 		bool anyEnemyChasing = false;
 		for (Enemy3D* enemy : enemies_) {
@@ -159,7 +173,16 @@ void GameScene::Update()
 				jewel->Update();
 			}
 		}
+
+		//==============================================================================
+		//  Update Camera
+		//==============================================================================
 		targetCamera_->Update();
+
+		//==============================================================================
+		//  Update MapChip Data
+		//==============================================================================
+
 		for (size_t i = 0; i < worldTransformBlocks_.size(); ++i) {
 			std::vector<WorldTransform*>& worldTransformBlockLine = worldTransformBlocks_[i];
 			for (size_t j = 0; j < worldTransformBlockLine.size(); ++j) {
@@ -175,18 +198,21 @@ void GameScene::Update()
 
 		break;
 	}
+	//==============================================================================
+	//  Update Goal Reveal
+	//==============================================================================
+
 	case GameScene::Phase::kGoalReveal:
 		targetCamera_->Update();
 		if (hasGoal_) {
 			worldUpdater_.Update(goalTransform_);
 		}
 		break;
+
+	//==============================================================================
+	//  Update Death Phase
+	//==============================================================================
 	case GameScene::Phase::kDeath:
-		//modelSkydome_.Update();
-		//for (Enemy3D* newEnemy : enemies_) {
-		//	newEnemy->Update();
-		//}
-		//targetCamera_->Update();
 		for (size_t i = 0; i < worldTransformBlocks_.size(); ++i) {
 			std::vector<WorldTransform*>& worldTransformBlockLine = worldTransformBlocks_[i];
 			for (size_t j = 0; j < worldTransformBlockLine.size(); ++j) {
@@ -208,7 +234,6 @@ void GameScene::Update()
 	//==============================================================================
 	//  Update ImGui
 	//==============================================================================
-
 	
 	ImGui::Begin("Camera");
 
@@ -268,9 +293,7 @@ void GameScene::Update()
 	ImGui::Render();
 
 #endif
-	//==============================================================================
-	//  Update Camera
-	//==============================================================================
+	
 
 }
 
@@ -286,7 +309,7 @@ void GameScene::Draw()
 		modelGoal_->Draw(goalTransform_, *camera_);
 	}
 	//==============================================================================
-	//  Draw MapChip Data
+	//  Draw MapChip Data + Grid
 	//==============================================================================
 	//draw blocks
 	for (uint32_t i = 0; i < worldTransformBlocks_.size(); ++i) {
@@ -308,16 +331,17 @@ void GameScene::Draw()
 
 	for (int i = 0; i < 200; i++) {
 		PrimitiveDrawer::GetInstance()->DrawLine3d({ (-100.0f + (float)i * 1.0f), 0, -100.0f }, { (-100.0f + (float)i * 1.0f), 0, 100.0f }, { 1.0f, 1.0f, 1.0f, 0.1f }); // start, end, color
-
+	
 		PrimitiveDrawer::GetInstance()->DrawLine3d({ -100, 0, (-100.0f + (float)i * 1.0f) }, { 100, 0, (-100.0f + (float)i * 1.0f) }, { 1.0f, 1.0f, 1.0f, 0.1f }); // start, end, color
 	}
 
 	Model::PostDraw();
 
+	
+	//==============================================================================
+	//  Draw Models + Player + Enemies + Items
+	//==============================================================================
 	modelSkydome_.Draw(*camera_);
-	//==============================================================================
-	//  Draw Player + Enemies
-	//==============================================================================
 
 	for (Enemy3D* enemy : enemies_) {
 		if (enemy && !enemy->IsDead()) {
@@ -401,6 +425,8 @@ void GameScene::ChangePhase()
 
 		if (player_->IsDead() || spottingEnemies >= 2) {
 			gameOverFreezeTimer_ = kGameOverFreezeDuration;
+			
+			Audio::GetInstance()->PlayWave(gameOver_, false, 0.8f);
 			phase_ = Phase::kDeath;
 		}
 
@@ -413,6 +439,7 @@ void GameScene::ChangePhase()
 		break;
 
 	case Phase::kDeath:
+		Audio::GetInstance()->StopWave(bgmVoiceHandle_);
 		gameOverFreezeTimer_ -= 1.0f / 60.0f;
 		if (gameOverFreezeTimer_ <= 0.0f) {
 			fade_->Start(Fade::Status::FadeOut, 1.0f);
@@ -465,6 +492,7 @@ void GameScene::CheckAllCollisions()
 		goalAABB.max = { goalTransform_.translation_.x + 0.5f, goalTransform_.translation_.y + 0.5f, goalTransform_.translation_.z + 0.5f };
 
 		if (IsCollisionAABB(playerAABB, goalAABB)) {
+			Audio::GetInstance()->PlayWave(clearSE_, false, 0.8f);
 			fade_->Start(Fade::Status::FadeOut, 1.0f);
 			phase_ = Phase::kFadeOut;
 		}
@@ -663,6 +691,8 @@ GameScene::GameScene() { }
 
 GameScene::~GameScene()
 {
+	Audio::GetInstance()->StopWave(bgmVoiceHandle_);
+
 	for (std::vector<WorldTransform*>& worldTransformBlockLine : worldTransformBlocks_) {
 		for (WorldTransform* worldTransformBlock : worldTransformBlockLine) {
 			delete worldTransformBlock;

@@ -12,6 +12,10 @@ GameScene* gameScene = nullptr;
 TitleScene* titleScene = nullptr;
 TutorialScene* tutorialScene = nullptr;
 
+uint32_t titleBGM = 0;
+uint32_t titleBGMVoiceHandle = 0;
+bool isTitleBGMPlaying = false;
+
 enum class Scene {
 	kUnknown = 0,
 	kTitle,
@@ -31,7 +35,7 @@ void DrawScene();
 // Windowsアプリでのエントリーポイント(main関数)
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
-	KamataEngine::Initialize(L"LE2C_25_ファルコン_エブラハム_AL3_3DShooting");
+	KamataEngine::Initialize(L"LE2C_25_ファルコン_エブラハム_ルビーハイスト");
 
 	DirectXCommon* dxCommon = DirectXCommon::GetInstance();
 
@@ -43,6 +47,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	//tutorialScene = new TutorialScene();
 	//tutorialScene->Initialize();
+
+	titleBGM = Audio::GetInstance()->LoadWave("sounds/title.wav");
+	titleBGMVoiceHandle = Audio::GetInstance()->PlayWave(titleBGM, true, 0.5f);
+	isTitleBGMPlaying = true;
 
 
 	while (true) { //エンジンの更新
@@ -78,6 +86,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		//
 	}
 
+	if (isTitleBGMPlaying) {
+		Audio::GetInstance()->StopWave(titleBGMVoiceHandle);
+	}
+
 	delete gameScene;
 	delete titleScene;
 	delete tutorialScene;
@@ -96,13 +108,26 @@ void ChangeScene() {
 	switch (scene) {
 	case Scene::kTitle:
 		if (titleScene->IsFinished()) {
-			scene = Scene::kGame1;
+			TitleScene::NextScene next = titleScene->GetNextScene();
 
 			delete titleScene;
 			titleScene = nullptr;
 
-			gameScene = new GameScene();
-			gameScene->Initialize();
+			if (next == TitleScene::NextScene::kTutorial) {
+				scene = Scene::kTutorial;
+				tutorialScene = new TutorialScene();
+				tutorialScene->Initialize();
+			}
+			else {
+				if (isTitleBGMPlaying) {
+					Audio::GetInstance()->StopWave(titleBGMVoiceHandle);
+					isTitleBGMPlaying = false;
+				}
+
+				scene = Scene::kGame1;
+				gameScene = new GameScene();
+				gameScene->Initialize();
+			}
 		}
 		break;
 	//case Scene::kStageSelect:
@@ -120,14 +145,30 @@ void ChangeScene() {
 
 	case Scene::kGame1:
 		if (gameScene->IsFinished()) {
-			scene = Scene::kTitle;
-
 			delete gameScene;
 			gameScene = nullptr;
 
+			if (!isTitleBGMPlaying) {
+				titleBGMVoiceHandle = Audio::GetInstance()->PlayWave(titleBGM, true, 0.5f);
+				isTitleBGMPlaying = true;
+			}
+
+			scene = Scene::kTitle;
 			titleScene = new TitleScene();	// change to Stage Select
 			titleScene->Initialize();
 		}
+		break;
+	case Scene::kTutorial:
+		if (tutorialScene->IsFinished()) {
+			delete tutorialScene;
+			tutorialScene = nullptr;
+
+			scene = Scene::kTitle;
+			titleScene = new TitleScene();
+			titleScene->Initialize();
+		}
+
+
 		break;
 	}
 }
@@ -141,7 +182,11 @@ void UpdateScene() {
 	case Scene::kGame1:
 		gameScene->Update();
 		break;
+	case Scene::kTutorial:
+		tutorialScene->Update();
+		break;
 	}
+	
 }
 
 void DrawScene() {
@@ -152,6 +197,10 @@ void DrawScene() {
 
 	case Scene::kGame1:
 		gameScene->Draw();
+		break;
+
+	case Scene::kTutorial:
+		tutorialScene->Draw();
 		break;
 	}
 }

@@ -18,11 +18,6 @@ void CameraController::Initialize(Camera* mainCamera)
 	AxisIndicator::GetInstance()->SetTargetCamera(&debugCamera_->GetCamera());
 }
 
-//void CameraController::SetTarget(Player3D* target)
-//{
-//	target_ = target;
-//}
-
 void CameraController::SetMoveableArea(MapChip3D* mapChipField)
 {
 	if (!mapChipField) return;
