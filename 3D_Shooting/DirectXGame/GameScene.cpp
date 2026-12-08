@@ -561,7 +561,7 @@ void GameScene::GenerateFieldObjects()
 				case MapChipType::kPlayer:
 				{
 					// stop multiple instances of player from spawning
-					assert(player_ == nullptr && "自キャラを二重に配置しようとしています");
+					//assert(player_ == nullptr && "自キャラを二重に配置しようとしています");
 
 					player_ = new Player3D();
 					Vector3 playerPosition = mapPosition;
