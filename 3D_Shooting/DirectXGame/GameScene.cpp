@@ -1,5 +1,6 @@
 #include "GameScene.h"
 
+
 void GameScene::Initialize()
 {
 	//==============================================================================
@@ -26,18 +27,6 @@ void GameScene::Initialize()
 	//openGateSE_ = Audio::GetInstance()->LoadWave("sounds/openGate.wav");
 	//stageBGM_ = Audio::GetInstance()->LoadWave("sounds/sneaky.wav");
 	//alertBGM_ = Audio::GetInstance()->LoadWave("sounds/ninja.wav");
-
-	//==============================================================================
-	//  Player
-	//==============================================================================
-	//player_ = new Player3D();
-	//Vector3 playerPosition = mapChipField_->GetMapChipPositionByIndex(1, 10);
-	//player_->Initialize(camera_, playerPosition);
-	//player_->SetMapChipField(mapChipField_);
-
-	//==============================================================================
-	//  Enemy Data
-	//==============================================================================
 
 	//==============================================================================
 	//  HUD
@@ -131,21 +120,43 @@ void GameScene::Update()
 
 	switch (phase_) {
 	case GameScene::Phase::kFadeIn:
-			fade_->Update();
-			break;
+		fade_->Update();
+		break;
 	case GameScene::Phase::kPlay:
+	{
 		fade_->Update();
 		player_->Update();
 		player_->TryMeleeAttack(enemies_);
+
 		//modelSkydome_.Update();
+
+		bool anyEnemyChasing = false;
 		for (Enemy3D* enemy : enemies_) {
-			if (enemy){
-				enemy->Update();
+			if (!enemy || enemy->IsDead() || enemy->IsStunned()) {
+				continue;
+			}
+			if (enemy->CanSeePlayer()) {
+				anyEnemyChasing = true;
+				break;
 			}
 		}
+		for (Enemy3D* enemy : enemies_) {
+			if (!enemy || enemy->IsDead()) {
+				continue;
+			}
+			bool isThisEnemyChasing = !enemy->IsStunned() && enemy->CanSeePlayer();
+			enemy->SetRedAlert(anyEnemyChasing && !isThisEnemyChasing);
+			enemy->Update();
+		}
+
 		for (Key* key : keys_) {
 			if (key) {
 				key->Update();
+			}
+		}
+		for (Jewel* jewel : jewels_) {
+			if (jewel) {
+				jewel->Update();
 			}
 		}
 		targetCamera_->Update();
@@ -155,7 +166,7 @@ void GameScene::Update()
 				WorldTransform* worldTransformBlock = worldTransformBlockLine[j];
 				if (!worldTransformBlock)
 					continue;
-		
+
 				worldUpdater_.Update(*worldTransformBlock);
 			}
 		}
@@ -163,11 +174,18 @@ void GameScene::Update()
 		CheckAllCollisions();
 
 		break;
+	}
+	case GameScene::Phase::kGoalReveal:
+		targetCamera_->Update();
+		if (hasGoal_) {
+			worldUpdater_.Update(goalTransform_);
+		}
+		break;
 	case GameScene::Phase::kDeath:
 		//modelSkydome_.Update();
-		for (Enemy3D* newEnemy : enemies_) {
-			newEnemy->Update();
-		}
+		//for (Enemy3D* newEnemy : enemies_) {
+		//	newEnemy->Update();
+		//}
 		//targetCamera_->Update();
 		for (size_t i = 0; i < worldTransformBlocks_.size(); ++i) {
 			std::vector<WorldTransform*>& worldTransformBlockLine = worldTransformBlocks_[i];
@@ -184,6 +202,7 @@ void GameScene::Update()
 		fade_->Update();
 		break;
 	}
+
 
 #ifdef _DEBUG
 	//==============================================================================
@@ -263,7 +282,9 @@ void GameScene::Draw()
 	//==============================================================================
 	//  Draw Sky + Backgrounds
 	//==============================================================================
-	//modelSkydome_.Draw(*camera_);
+	if (hasGoal_ && isGoalActive_ && modelGoal_) {
+		modelGoal_->Draw(goalTransform_, *camera_);
+	}
 	//==============================================================================
 	//  Draw MapChip Data
 	//==============================================================================
@@ -275,14 +296,20 @@ void GameScene::Draw()
 			if (!worldTransformBlock || !isVisible_[i][j]) {
 				continue;
 			}
-			modelBlock_->Draw(*worldTransformBlock, *camera_); // Use camera_, not debugCamera_
+			MapChipType type = mapChipField_->GetMapChipTypeByIndex(j, i);
+			if (type == MapChipType::kBlock) {
+				modelBlock_->Draw(*worldTransformBlock, *camera_);
+			}
+			else if (MapChip3D::IsKeyGateType(type)) {
+				modelGate_->Draw(*worldTransformBlock, *camera_);
+			}
 		}
 	}
 
-	for (int i = 0; i < 50; i++) {
-		PrimitiveDrawer::GetInstance()->DrawLine3d({ (-25.0f + (float)i * 1.0f), 0, -25.0f }, { (-25.0f + (float)i * 1.0f), 0, 25.0f }, { 0.0f, 0.0f, 1.0f, 1.0f }); // start, end, color
+	for (int i = 0; i < 200; i++) {
+		PrimitiveDrawer::GetInstance()->DrawLine3d({ (-100.0f + (float)i * 1.0f), 0, -100.0f }, { (-100.0f + (float)i * 1.0f), 0, 100.0f }, { 1.0f, 1.0f, 1.0f, 0.1f }); // start, end, color
 
-		PrimitiveDrawer::GetInstance()->DrawLine3d({ -25, 0, (-25.0f + (float)i * 1.0f) }, { 25, 0, (-25.0f + (float)i * 1.0f) }, { 1.0f, 0.0f, 0.0f, 1.0f }); // start, end, color
+		PrimitiveDrawer::GetInstance()->DrawLine3d({ -100, 0, (-100.0f + (float)i * 1.0f) }, { 100, 0, (-100.0f + (float)i * 1.0f) }, { 1.0f, 1.0f, 1.0f, 0.1f }); // start, end, color
 	}
 
 	Model::PostDraw();
@@ -301,6 +328,11 @@ void GameScene::Draw()
 	for (Key* key : keys_) {
 		if (key && !key->IsDead()) {
 			key->Draw(*camera_);
+		}
+	}
+	for (Jewel* jewel : jewels_) {
+		if (jewel && !jewel->IsDead()) {
+			jewel->Draw(*camera_);
 		}
 	}
 
@@ -346,20 +378,46 @@ void GameScene::ChangePhase()
 			phase_ = GameScene::Phase::kPlay;
 		}
 		break;
-	case Phase::kPlay:
-		if (player_->IsDead()) {
-			phase_ = Phase::kDeath;
+	case Phase::kPlay: 
+	{
+		if (hasGoal_ && !hasTriggeredGoalReveal_ && player_->HasJewel()) {
+			hasTriggeredGoalReveal_ = true;
+			isGoalActive_ = true;
+			targetCamera_->StartObjectivePan(goalTransform_.translation_, 1.0f);
+			phase_ = Phase::kGoalReveal;
+			break;
+		}
 
-			//const Vector3& deathParticlesPosition = player_->GetWorldPosition();
-			//
-			//deathParticles_->Initialize(deathModel_, camera_, deathParticlesPosition);
+		int spottingEnemies = 0;
+		for (Enemy3D* enemy : enemies_) {
+			if (!enemy || enemy->IsDead() || enemy->IsStunned()) {
+				continue;
+			}
+
+			if (enemy->CanSeePlayer()) {
+				spottingEnemies++;
+			}
+		}
+
+		if (player_->IsDead() || spottingEnemies >= 2) {
+			gameOverFreezeTimer_ = kGameOverFreezeDuration;
+			phase_ = Phase::kDeath;
+		}
+
+		break;
+	}
+	case Phase::kGoalReveal:
+		if (targetCamera_->IsObjectivePanFinished()) {
+			phase_ = Phase::kPlay;
 		}
 		break;
+
 	case Phase::kDeath:
-		//if (deathParticles_ && deathParticles_->IsFinished()) {
+		gameOverFreezeTimer_ -= 1.0f / 60.0f;
+		if (gameOverFreezeTimer_ <= 0.0f) {
 			fade_->Start(Fade::Status::FadeOut, 1.0f);
 			phase_ = Phase::kFadeOut;
-		//}
+		}
 		break;
 	case Phase::kFadeOut:
 		if (fade_->IsFinished()) {
@@ -394,7 +452,23 @@ void GameScene::CheckAllCollisions()
 			player_->KeyCollision(key);
 		}
 	}
+	for (Jewel* jewel : jewels_) {
+		if (jewel && !jewel->IsDead()) {
+			player_->JewelCollision(jewel);
+		}
+	}
 	////remove fully dead enemies here
+
+	if (hasGoal_ && isGoalActive_) {
+		AABB goalAABB;
+		goalAABB.min = { goalTransform_.translation_.x - 0.5f, goalTransform_.translation_.y - 0.5f, goalTransform_.translation_.z - 0.5f };
+		goalAABB.max = { goalTransform_.translation_.x + 0.5f, goalTransform_.translation_.y + 0.5f, goalTransform_.translation_.z + 0.5f };
+
+		if (IsCollisionAABB(playerAABB, goalAABB)) {
+			fade_->Start(Fade::Status::FadeOut, 1.0f);
+			phase_ = Phase::kFadeOut;
+		}
+	}
 }
 
 void GameScene::GenerateFieldObjects()
@@ -439,6 +513,23 @@ void GameScene::GenerateFieldObjects()
 					isVisible_[i][j] = true;
 					break;
 				}
+				case MapChipType::kKeyGateX:
+				case MapChipType::kKeyGateZ:
+				{
+					WorldTransform* worldTransform = new WorldTransform();
+					worldTransform->Initialize();
+					worldTransform->scale_ = { 1.0f, 1.0f, 1.0f };
+					worldTransform->rotation_ = {
+						0.0f,
+						(type == MapChipType::kKeyGateZ) ? std::numbers::pi_v<float> *0.5f : 0.0f,
+						0.0f
+					};
+					worldTransform->translation_ = mapPosition;
+
+					worldTransformBlocks_[i][j] = worldTransform;
+					isVisible_[i][j] = true;
+					break;
+				}
 				case MapChipType::kPlayer:
 				{
 					// stop multiple instances of player from spawning
@@ -451,11 +542,62 @@ void GameScene::GenerateFieldObjects()
 					break;
 				}
 				case MapChipType::kEnemy1:
+				case MapChipType::kEnemyUp:
+				case MapChipType::kEnemyDown:
+				case MapChipType::kEnemyLeft:
+				case MapChipType::kEnemyRight:
 				{
+					float yaw = std::numbers::pi_v<float>; // Default: Down (-Z)
+					if (type == MapChipType::kEnemyUp) {
+						yaw = 0.0f;
+					}
+					else if (type == MapChipType::kEnemyRight) {
+						yaw = std::numbers::pi_v<float> *0.5f;
+					}
+					else if (type == MapChipType::kEnemyLeft) {
+						yaw = -std::numbers::pi_v<float> *0.5f;
+					}
+
 					Enemy3D* enemy = new Enemy3D();
 					enemy->Initialize(camera_, mapPosition);
 					enemy->SetMapChipField(mapChipField_);
+					enemy->SetInitialRotationY(yaw);
 					enemies_.push_back(enemy);
+					break;
+				}
+				case MapChipType::kEnemyKey:
+				case MapChipType::kEnemyKeyUp:
+				case MapChipType::kEnemyKeyDown:
+				case MapChipType::kEnemyKeyLeft:
+				case MapChipType::kEnemyKeyRight:
+				{
+					float yaw = 0.0f; // Default: +Z (Up)
+					if (type == MapChipType::kEnemyRight || type == MapChipType::kEnemyKeyRight) {
+						yaw = std::numbers::pi_v<float> *0.5f;
+					}
+					else if (type == MapChipType::kEnemyDown || type == MapChipType::kEnemy1 || type == MapChipType::kEnemyKeyDown) {
+						yaw = std::numbers::pi_v<float>;
+					}
+					else if (type == MapChipType::kEnemyLeft || type == MapChipType::kEnemyKeyLeft) {
+						yaw = -std::numbers::pi_v<float> *0.5f;
+					}
+
+					Vector3 spawnPos = mapChipField_->GetMapChipPositionByIndex(j, i);
+					spawnPos.y = 0.5f;
+
+					Enemy3D* enemy = new Enemy3D();
+					enemy->Initialize(camera_, mapPosition);
+					enemy->SetMapChipField(mapChipField_);
+					enemy->SetInitialRotationY(yaw);
+
+					Key* key = new Key();
+					key->Initialize(camera_, spawnPos);
+
+					enemy->SetHeldKey(key);
+
+					enemies_.push_back(enemy);
+					keys_.push_back(key);
+					
 					break;
 				}
 				case MapChipType::kKey:
@@ -467,22 +609,24 @@ void GameScene::GenerateFieldObjects()
 					keys_.push_back(std::move(key));
 					break;
 				}
-				case MapChipType::kEnemyKey:
+				case MapChipType::kJewel:
 				{
+					Jewel* jewel = new Jewel();
 					Vector3 spawnPos = mapChipField_->GetMapChipPositionByIndex(j, i);
 					spawnPos.y = 0.5f;
-
-					Enemy3D* enemy = new Enemy3D();
-					enemy->Initialize(camera_, spawnPos);
-					enemy->SetMapChipField(mapChipField_);
-
-					Key* key = new Key();
-					key->Initialize(camera_, spawnPos);
-
-					enemy->SetHeldKey(key);
-
-					enemies_.push_back(std::move(enemy));
-					keys_.push_back(std::move(key));
+					jewel->Initialize(camera_, spawnPos);
+					jewels_.push_back(std::move(jewel));
+					break;
+				}
+				case MapChipType::kGoal:
+				{
+					goalTransform_.Initialize();
+					goalTransform_.scale_ = { 0.5f, 0.5f, 0.5f };
+					goalTransform_.rotation_ = { 0.0f, 0.0f, 0.0f };
+					goalTransform_.translation_ = mapPosition;
+					worldUpdater_.Update(goalTransform_);
+					hasGoal_ = true;
+					isGoalActive_ = false;
 					break;
 				}
 				//case MapChipType::kBlank:
@@ -494,6 +638,8 @@ void GameScene::GenerateFieldObjects()
 		}
 	}
 	modelBlock_ = Model::CreateFromOBJ("block", true);
+	modelGate_ = Model::CreateFromOBJ("gate", true);
+	modelGoal_ = Model::CreateFromOBJ("glassBox", true);
 
 	for (Enemy3D* enemy : enemies_) {
 		enemy->SetTarget(player_);
@@ -528,7 +674,10 @@ GameScene::~GameScene()
 	////	delete newHitEffect;
 	////}
 	//
-
+	for (Jewel* jewel : jewels_) {
+		delete jewel;
+	}
+	jewels_.clear();
 	for (Key* key : keys_) {
 		delete key;
 	}
@@ -540,6 +689,8 @@ GameScene::~GameScene()
 	enemies_.clear();
 	
 	delete player_;
+	delete modelGate_;
+	delete modelGoal_;
 	delete modelBlock_;
 	//
 	delete mapChipField_;

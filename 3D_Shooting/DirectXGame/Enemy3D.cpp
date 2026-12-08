@@ -7,6 +7,9 @@ void Enemy3D::Initialize(Camera* camera, const Vector3& position)
 {
 	Entity::Initialize(camera, position);
 
+	spawnPosition_ = position;
+	spawnRotationY_ = 3.0f;
+
 	model_ = Model::CreateFromOBJ("enemy1", true);
 	transform_.scale_ = { 0.5f, 0.5f, 0.5f };
 	objectColor_.SetColor({1.0f, 1.0f, 1.0f, 1.0f});
@@ -21,18 +24,32 @@ void Enemy3D::Update()
 		return;
 	}
 
+	if (behavior_ == Behavior::kAlert) {
+		objectColor_.SetColor({ 1.0f, 1.0f, 0.0f, 1.0f });		// YELLOW (Chasing)
+	}
+	else if (isRedAlert_) {
+		objectColor_.SetColor({ 1.0f, 0.15f, 0.15f, 1.0f });	// RED (Danger)
+	}
+	else {
+		objectColor_.SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });		// WHITE (Normal)
+	}
+
 	CollisionMapInfo info;
 
 	if (isStunned_) {
 		stunTimer_ -= 1.0f / 60.0f;
-		if (stunTimer_ <= 0.0f) {
-			isStunned_ = false;
-		}
-		//UpdateWorldMatrix();
-		//return;		// skips movement/ behavior while stunned
+
+		transform_.rotation_.y += pi / 8.0f;
+
 		// friction after knockback
 		velocity_.x *= (1.0f - 0.15f);
 		velocity_.z *= (1.0f - 0.15f);
+
+		if (stunTimer_ <= 0.0f) {
+			isStunned_ = false;
+			transform_.rotation_.x = 0.0f;
+			transform_.rotation_.z = 0.0f;
+		}
 	}
 	else {
 		if (behaviorRequest_ != Behavior::kUnknown) {
@@ -45,6 +62,9 @@ void Enemy3D::Update()
 				break;
 			case Behavior::kAlert:
 				BehaviorAlertInitialize();
+				break;
+			case Behavior::kReturn:
+				BehaviorReturnInitialize();
 				break;
 			case Behavior::kDeath:
 				BehaviorDeathInitialize();
@@ -62,6 +82,9 @@ void Enemy3D::Update()
 		case Behavior::kAlert:
 			BehaviorAlertUpdate();
 			break;
+		case Behavior::kReturn:
+			BehaviorReturnUpdate();
+			break;
 		case Behavior::kDeath:
 			BehaviorDeathUpdate();
 			deathPhase_ = DeathPhase::kAnimation;
@@ -78,15 +101,22 @@ void Enemy3D::Draw(Camera& camera)
 {
 	Entity::Draw(camera);
 
-	if (isDead_) return;
+	if (isDead_ || isStunned_ || behavior_ == Behavior::kReturn) return;
 
 	auto* drawer = PrimitiveDrawer::GetInstance();
 	Vector3 start = GetWorldPosition();
 	start.y += 0.1f; // Slightly above the enemy's position
 
-	Vector4 coneColor = (behavior_ == Behavior::kAlert) 
-			? Vector4{ 1.0f, 1.0f, 0.0f, 0.5f } // Yellow for alert
-			: Vector4{ 1.0f, 1.0f, 1.0f, 0.5f }; // white for walk
+	Vector4 coneColor;
+	if (behavior_ == Behavior::kAlert) {
+		coneColor = { 1.0f, 1.0f, 0.0f, 0.5f };		// YELLOW (CHASING)
+	}
+	else if (isRedAlert_) {
+		coneColor = { 1.0f, 0.15f, 0.15f, 0.7f };	// RED (DANGER)
+	}
+	else {
+		coneColor = { 1.0f, 1.0f, 1.0f, 1.0f };		// WHITE (NORMAL)
+	}
 
 	float baseAngle = transform_.rotation_.y;
 	float leftAngle = baseAngle - kSightAngle;
@@ -215,19 +245,6 @@ void Enemy3D::BehaviorWalkUpdate()
 		return;
 	}
 
-	//if (velocity_.x < 0.0f) {
-	//	lookingDirection_ = LookDirection::kLeft;
-	//}
-	//else if (velocity_.x > 0.0f) {
-	//	lookingDirection_ = LookDirection::kRight;
-	//}
-	//if (velocity_.z < 0.0f) {
-	//	lookingDirection_ = LookDirection::kDown;
-	//}
-	//else if (velocity_.z > 0.0f) {
-	//	lookingDirection_ = LookDirection::kUp;
-	//}
-
 	walkTimer_ += 1.0f / 60.0f;
 
 	// rotation animation
@@ -247,32 +264,27 @@ void Enemy3D::BehaviorWalkUpdate()
 		velocity_.z = -velocity_.z;
 	}
 
-	transform_.rotation_ = { 0.0f, 3.0f, -velocity_.x * ZAxisRotateAngle };
+	transform_.rotation_ = { 0.0f, spawnRotationY_, -velocity_.x * ZAxisRotateAngle };
 	UpdateWorldMatrix();
 }
 
 void Enemy3D::BehaviorAlertInitialize()
 {
 	alertTimer_ = kAlertLoseSightTime;
-	objectColor_.SetColor({ 1.0f, 1.0f, 0.0f, 1.0f }); // Yellow})
+	stuckTimer_ = 0.0f;
+	prevPosition_ = GetWorldPosition();
+	objectColor_.SetColor({ 1.0f, 1.0f, 0.0f, 1.0f }); // Yellow
 }
 
 void Enemy3D::BehaviorAlertUpdate()
 {
-	//if (!CanSeePlayer()) {
-	//	objectColor_.SetColor({ 1.0f, 0.0f, 0.0f, 1.0f }); // Red)
-	//	behaviorRequest_ = Behavior::kWalk;
-	//	return;
-	//}
-
 	if (CanSeePlayer()) {
 		alertTimer_ = kAlertLoseSightTime; // Reset timer if player is visible
 	}
 	else {
 		alertTimer_ -= 1.0f / 60.0f; // Decrease timer if player is not visible
 		if (alertTimer_ <= 0.0f) {
-			objectColor_.SetColor({ 1.0f, 0.0f, 0.0f, 1.0f }); // Red)
-			behaviorRequest_ = Behavior::kWalk;
+			behaviorRequest_ = Behavior::kReturn;
 			return;
 		}
 	}
@@ -287,28 +299,155 @@ void Enemy3D::BehaviorAlertUpdate()
 	if (distance > 0.001f) {
 		Vector3 dir = { toPlayer.x / distance, 0.0f, toPlayer.z / distance }; // Normalize
 		
-		// aim at player
-		float targetAngle = std::atan2f(dir.x, dir.z); // Yaw angle to face player
+		// Aim at player
+		float targetAngle = std::atan2f(dir.x, dir.z);
 		float angleDiff = targetAngle - transform_.rotation_.y;
+		while (angleDiff > pi) angleDiff -= 2.0f * pi;
+		while (angleDiff < -pi) angleDiff += 2.0f * pi;
+		transform_.rotation_.y += angleDiff * kTurnSpeed;
 
-		// Normalize angleDiff to [-pi, pi]
-		while (angleDiff > pi) {
-			angleDiff -= 2.0f * pi;
-		}
-		while (angleDiff < -pi) {
-			angleDiff += 2.0f * pi;
-		}
-		transform_.rotation_.y += angleDiff * kTurnSpeed; // Smoothly turn towards player
-
-
-		// Move towards player
-		const float stopDistance = 1.2f; // Stop a bit before reaching the player
+		const float stopDistance = 1.2f;
 		if (distance > stopDistance) {
 			velocity_.x = dir.x * kChaseSpeed;
 			velocity_.z = dir.z * kChaseSpeed;
+
+			// --- Stuck Detection ---
+			Vector3 moved = Subtract(myPos, prevPosition_);
+			moved.y = 0.0f;
+			float movedDist = std::sqrt(moved.x * moved.x + moved.z * moved.z);
+
+			// Expected movement is kChaseSpeed (0.04f); if actual progress is < 20% of that, it's stuck on a wall
+			if (movedDist < kChaseSpeed * 0.2f) {
+				stuckTimer_ += 1.0f / 60.0f;
+				if (stuckTimer_ >= kStuckTimeLimit) {
+					stuckTimer_ = 0.0f;
+					behaviorRequest_ = Behavior::kReturn;
+					return;
+				}
+			}
+			else {
+				stuckTimer_ = 0.0f;
+			}
 		}
 		else {
 			velocity_ = { 0.0f, 0.0f, 0.0f };
+			stuckTimer_ = 0.0f;
+		}
+	}
+
+	prevPosition_ = myPos;
+	UpdateWorldMatrix();
+}
+
+void Enemy3D::BehaviorReturnInitialize()
+{
+	returnPhase_ = ReturnPhase::kPause;
+	returnTimer_ = kReturnPauseTime;
+	stuckTimer_ = 0.0f;
+	prevPosition_ = GetWorldPosition();
+	velocity_ = { 0.0f, 0.0f, 0.0f };
+}
+
+void Enemy3D::BehaviorReturnUpdate()
+{
+	switch (returnPhase_) {
+		case ReturnPhase::kPause:
+			velocity_ = { 0.0f, 0.0f, 0.0f };
+			if (CanSeePlayer()) {
+				behaviorRequest_ = Behavior::kAlert;
+				return;
+			}
+
+			returnTimer_ -= 1.0f / 60.0f;
+			if (returnTimer_ <= 0.0f) {
+				returnPhase_ = ReturnPhase::kWalkBack;
+				stuckTimer_ = 0.0f;
+				prevPosition_ = GetWorldPosition();
+			}
+			break;
+		case ReturnPhase::kWalkBack: {
+			if (CanSeePlayer()) {
+				behaviorRequest_ = Behavior::kAlert;
+				return;
+			}
+			Vector3 myPos = GetWorldPosition();
+			Vector3 toSpawn = Subtract(spawnPosition_, myPos);
+			toSpawn.y = 0.0f;
+			
+			float distance = std::sqrt(toSpawn.x * toSpawn.x + toSpawn.z * toSpawn.z);
+			const float arriveThreshold = 0.1f;
+
+			if (distance <= arriveThreshold) {
+				transform_.translation_.x = spawnPosition_.x;
+				transform_.translation_.z = spawnPosition_.z;
+				transform_.rotation_.y = spawnRotationY_;
+				velocity_ = { 0.0f, 0.0f, 0.0f };
+				behaviorRequest_ = Behavior::kWalk;
+				UpdateWorldMatrix();
+				return;
+			}
+
+			// Check if stuck on a wall/corner for 2+ seconds while walking back
+			Vector3 moved = Subtract(myPos, prevPosition_);
+			moved.y = 0.0f;
+			float movedDist = std::sqrt(moved.x * moved.x + moved.z * moved.z);
+
+			if (movedDist < kReturnSpeed * 0.2f) {
+				stuckTimer_ += 1.0f / 60.0f;
+				if (stuckTimer_ >= kStuckTimeLimit) {
+					stuckTimer_ = 0.0f;
+					velocity_ = { 0.0f, 0.0f, 0.0f };
+					returnPhase_ = ReturnPhase::kDisappear;
+					returnTimer_ = kReturnTeleportTime;
+					UpdateWorldMatrix();
+					return;
+				}
+			}
+			else {
+				stuckTimer_ = 0.0f;
+			}
+			prevPosition_ = myPos;
+
+			// Turn and walk toward spawn
+			Vector3 dir = { toSpawn.x / distance, 0.0f, toSpawn.z / distance };
+			float targetAngle = std::atan2f(dir.x, dir.z);
+			float angleDiff = targetAngle - transform_.rotation_.y;
+			while (angleDiff > pi) angleDiff -= 2.0f * pi;
+			while (angleDiff < -pi) angleDiff += 2.0f * pi;
+			transform_.rotation_.y += angleDiff * kTurnSpeed;
+
+			float speed = (std::min)(kReturnSpeed, distance);
+			velocity_.x = dir.x * speed;
+			velocity_.z = dir.z * speed;
+			break;
+		}
+		case ReturnPhase::kDisappear: {
+			returnTimer_ -= 1.0f / 60.0f;
+			float t = (std::max)(0.0f, returnTimer_ / kReturnTeleportTime);
+			float s = kDefaultScale * t;
+			transform_.scale_ = { s, s, s };
+
+			if (returnTimer_ <= 0.0f) {
+				// Teleport to original spawn position & rotation
+				transform_.translation_ = spawnPosition_;
+				transform_.rotation_ = { 0.0f, spawnRotationY_, 0.0f };
+				returnPhase_ = ReturnPhase::kReappear;
+				returnTimer_ = kReturnTeleportTime;
+			}
+			break;
+		}
+		case ReturnPhase::kReappear: {
+			velocity_ = { 0.0f, 0.0f, 0.0f };
+			returnTimer_ -= 1.0f / 60.0f;
+			float t = 1.0f - (std::max)(0.0f, returnTimer_ / kReturnTeleportTime);
+			float s = kDefaultScale * t;
+			transform_.scale_ = { s, s, s };
+
+			if (returnTimer_ <= 0.0f) {
+				transform_.scale_ = { kDefaultScale, kDefaultScale, kDefaultScale };
+				behaviorRequest_ = Behavior::kWalk;
+			}
+			break;
 		}
 	}
 	UpdateWorldMatrix();

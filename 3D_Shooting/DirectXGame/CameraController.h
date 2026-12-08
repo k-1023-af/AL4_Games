@@ -34,6 +34,8 @@ public:
 	void SetMoveableArea(MapChip3D* mapChipField);
 	void SetTarget(Player3D* target) { target_ = target; }
 	void SetMode(CameraMode mode);
+	void StartObjectivePan(const Vector3& objectivePos, float holdDuration = 1.0f);
+	bool IsObjectivePanFinished() const { return !isObjectivePanning_; }
 
 	void Update();
 	void Reset();
@@ -50,6 +52,18 @@ public:
 	};
 
 private:
+	enum class ObjectivePhase {
+		kPanToGoal,
+		kHoldOnGoal,
+		kPanToPlayer,
+	};
+	ObjectivePhase objectivePhase_ = ObjectivePhase::kPanToGoal;
+	Vector3 objectiveTarget_ = { 0.0f, 0.0f, 0.0f };
+	float objectiveHoldDuration_ = 0.25f;
+	float objectiveTimer_ = 0.0f;
+	bool isObjectivePanning_ = false;
+
+
 	Camera* camera_ = nullptr;
 	DebugCamera* debugCamera_ = nullptr;
 	Player3D* target_ = nullptr;

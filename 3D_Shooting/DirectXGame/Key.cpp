@@ -9,6 +9,8 @@ void Key::Initialize(Camera* camera, const Vector3& position)
 	model_ = Model::CreateFromOBJ("key", true);
 	objectColor_.SetColor({ 1.0f, 0.85f, 0.0f, 1.0f }); //gold tint (just in case)
 
+	getKeySE_ =  Audio::GetInstance()->LoadWave("sounds/getKey.wav");
+
 	UpdateWorldMatrix();
 }
 
@@ -16,10 +18,21 @@ void Key::Update()
 {
 	if (isDead_) return;
 
-	// make the key stand out with animation
-	transform_.rotation_.y += 0.04f;
-	floatTimer_ += 0.05f;
-	transform_.translation_.y = baseY_ + std::sin(floatTimer_) * 0.1f;
+	if (holder_) {
+		Vector3 holderPos = holder_->GetWorldPosition();
+		bobTimer_ += 1.0f / 60.0f;
+
+		transform_.translation_.x = holderPos.x;
+		transform_.translation_.y = holderPos.y + 1.2f + std::sinf(bobTimer_ * 4.0f) * 0.1f;
+		transform_.translation_.z = holderPos.z;
+		transform_.rotation_.y += 0.05f;
+	}
+	else {
+		// make the key stand out with animation
+		transform_.rotation_.y += 0.04f;
+		floatTimer_ += 0.05f;
+		transform_.translation_.y = baseY_ + std::sin(floatTimer_) * 0.1f;
+	}
 
 	UpdateWorldMatrix();
 }
@@ -27,6 +40,8 @@ void Key::Update()
 void Key::OnPickup()
 {
 	if (holder_) return;	// prevents pickup when held by enemy
+
+	Audio::GetInstance()->PlayWave(getKeySE_, false, 0.8f);
 	isDead_ = true;			// in order to stop draw
 }
 

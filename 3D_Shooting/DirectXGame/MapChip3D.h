@@ -11,10 +11,20 @@ enum class MapChipType {
 	kBlock,
 	kPlayer,
 	kEnemy1,
-	kLockedBlock,
+	kEnemyUp,
+	kEnemyDown,
+	kEnemyLeft,
+	kEnemyRight,
+	kKeyGateX,
+	kKeyGateZ,
 	kKey,
 	kEnemyKey,
-	kJewel
+	kEnemyKeyUp,
+	kEnemyKeyDown,
+	kEnemyKeyLeft,
+	kEnemyKeyRight,
+	kJewel,
+	kGoal
 };
 
 struct MapChipData {
@@ -47,9 +57,15 @@ public:
 	//  Getters
 	//==============================================================================
 	Rect GetRectByIndex(uint32_t xIndex, uint32_t zIndex);
+	Rect GetKeyGateRectByIndex(uint32_t xIndex, uint32_t zIndex);
 	IndexSet GetMapChipIndexByPosition(const Vector3& position);			// return Index
 	Vector3 GetMapChipPositionByIndex(uint32_t xIndex, uint32_t zIndex);	// return Position
 	MapChipType GetMapChipTypeByIndex(uint32_t xIndex, uint32_t zIndex);	// return MapChipType
+
+	bool GetKeyGateIndexCoveringPosition(const Vector3& position, IndexSet& outIndex);
+	static bool IsKeyGateType(MapChipType type) {
+		return type == MapChipType::kKeyGateX || type == MapChipType::kKeyGateZ;
+	}
 
 	uint32_t GetNumBlockXAxis() const { return kNumBlockXAxis_; }
 	uint32_t GetNumBlockYAxis() const { return kNumBlockYAxis_; }

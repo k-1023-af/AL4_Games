@@ -10,10 +10,20 @@ namespace {
 		{"1", MapChipType::kBlock},
 		{"P", MapChipType::kPlayer},
 		{"E", MapChipType::kEnemy1},
-		{"L", MapChipType::kLockedBlock},
+		{"EU", MapChipType::kEnemyUp},
+		{"ED", MapChipType::kEnemyDown},
+		{"EL", MapChipType::kEnemyLeft},
+		{"ER", MapChipType::kEnemyRight},
+		{"X", MapChipType::kKeyGateX},
+		{"Z", MapChipType::kKeyGateZ},
 		{"K", MapChipType::kKey},
 		{"EK", MapChipType::kEnemyKey},
+		{"EKU", MapChipType::kEnemyKeyUp},
+		{"EKD", MapChipType::kEnemyKeyDown},
+		{"EKL", MapChipType::kEnemyKeyLeft},
+		{"EKR", MapChipType::kEnemyKeyRight},
 		{"J", MapChipType::kJewel},
+		{"G", MapChipType::kGoal},
 		// Add more as needed
 	};
 }
@@ -33,6 +43,24 @@ MapChip3D::Rect MapChip3D::GetRectByIndex(uint32_t xIndex, uint32_t zIndex)
 	rect.back = center.z + (kBlockDepth_ / 2.0f);
 	//rect.top = center.y + (kBlockHeight_ / 2.0f);
 	//rect.bottom = center.y - (kBlockHeight_ / 2.0f);
+	return rect;
+}
+
+MapChip3D::Rect MapChip3D::GetKeyGateRectByIndex(uint32_t xIndex, uint32_t zIndex)
+{
+	//3x width on X, normal Z
+	Rect rect = GetRectByIndex(xIndex, zIndex);
+	MapChipType type = GetMapChipTypeByIndex(xIndex, zIndex);
+
+	if (type == MapChipType::kKeyGateX) {	// HORIZONTAL
+		rect.left -= kBlockWidth_;
+		rect.right += kBlockWidth_;
+	}
+	else {									// VERTICAL
+		rect.front -= kBlockDepth_;
+		rect.back += kBlockDepth_;
+	}
+	
 	return rect;
 }
 
@@ -73,6 +101,37 @@ MapChipType MapChip3D::GetMapChipTypeByIndex(uint32_t xIndex, uint32_t zIndex)
 		return MapChipType::kBlank;
 	}
 	return mapChipData_.mapData[zIndex][xIndex];
+}
+
+bool MapChip3D::GetKeyGateIndexCoveringPosition(const Vector3& position, IndexSet& outIndex)
+{
+	IndexSet base = GetMapChipIndexByPosition(position);
+
+	for (int dz = -2; dz <= 2; ++dz) {
+		for (int dx = -2; dx <= 2; ++dx) {
+			const int xi = static_cast<int>(base.xIndex) + dx;
+			const int zi = static_cast<int>(base.zIndex) + dz;
+
+			if (xi < 0 || xi >= static_cast<int>(kNumBlockXAxis_)) continue;
+			if (zi < 0 || zi >= static_cast<int>(kNumBlockZAxis_)) continue;
+
+			MapChipType type = GetMapChipTypeByIndex(static_cast<uint32_t>(xi), static_cast<uint32_t>(zi));
+			if (!IsKeyGateType(type)) continue;
+
+			//if (GetMapChipTypeByIndex(static_cast<uint32_t>(x), base.zIndex) != MapChipType::kKeyGate) {
+			//	continue;
+			//}
+
+			Rect gateRect = GetKeyGateRectByIndex(static_cast<uint32_t>(xi), static_cast<uint32_t>(zi));
+			if (position.x >= gateRect.left && position.x <= gateRect.right &&
+				position.z >= gateRect.front && position.z <= gateRect.back) {
+				outIndex.xIndex = static_cast<uint32_t>(xi);
+				outIndex.zIndex = static_cast<uint32_t>(zi);
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 void MapChip3D::ResetMapChipData()

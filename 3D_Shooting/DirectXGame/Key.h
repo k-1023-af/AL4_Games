@@ -18,7 +18,9 @@ public:
 private:
 	Entity* holder_ = nullptr;
 	float floatTimer_ = 0.0f;
+	float bobTimer_ = 0.0f;
 	float baseY_ = 0.5f;
 
+	int getKeySE_;
 };
 

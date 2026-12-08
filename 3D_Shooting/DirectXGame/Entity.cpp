@@ -158,6 +158,38 @@ float Entity::GetHorizontalSpeed() const
 
 bool Entity::ResolveCornerCollision(const Vector3& oldPos, const Vector3& newPos, bool checkX, bool checkZ)
 {
+	if (!mapChipField_) return false;
+
+	MapChip3D::IndexSet gateIdx{};
+	if (mapChipField_->GetKeyGateIndexCoveringPosition(newPos, gateIdx)) {
+		if (CanUnlockBlocks()) {
+			mapChipField_->SetMapChipTypeByIndex(gateIdx.xIndex, gateIdx.zIndex, MapChipType::kBlank);
+			OnUnlockBlock(gateIdx.xIndex, gateIdx.zIndex);
+			return false;
+		}
+
+		MapChip3D::Rect gateRect = mapChipField_->GetKeyGateRectByIndex(gateIdx.xIndex, gateIdx.zIndex);
+
+		if (checkX) {
+			if (newPos.x >= oldPos.x) //moving right, hitting left side
+				transform_.translation_.x = gateRect.left - (kWidth * 0.5f) - kBlank;
+			else
+				transform_.translation_.x = gateRect.right + (kWidth * 0.5f) + kBlank;
+		}
+		if (checkZ) {
+			if (newPos.z >= oldPos.z) //moving to back, hitting front side
+				transform_.translation_.z = gateRect.front - (kDepth * 0.5f) - kBlank;
+			else
+				transform_.translation_.z = gateRect.back + (kDepth * 0.5f) + kBlank;
+		}
+		return true;
+	}
+
+
+	//=================================
+	// Normal block collision
+	//================================
+
 	MapChip3D::IndexSet oldIdx = mapChipField_->GetMapChipIndexByPosition(oldPos);
 	MapChip3D::IndexSet newIdx = mapChipField_->GetMapChipIndexByPosition(newPos);
 
@@ -166,15 +198,7 @@ bool Entity::ResolveCornerCollision(const Vector3& oldPos, const Vector3& newPos
 		return false;
 
 	MapChipType entered = mapChipField_->GetMapChipTypeByIndex(newIdx.xIndex, newIdx.zIndex);
-	if (entered == MapChipType::kLockedBlock) {
-		if (CanUnlockBlocks()) {
-			mapChipField_->SetMapChipTypeByIndex(newIdx.xIndex, newIdx.zIndex, MapChipType::kBlank);
-			OnUnlockBlock(newIdx.xIndex, newIdx.zIndex);
-			return false;
-		}
-		// push back like normal wall if not holding key
-	}
-	else if (entered != MapChipType::kBlock) {
+	if (entered != MapChipType::kBlock) {
 		return false;
 	}
 

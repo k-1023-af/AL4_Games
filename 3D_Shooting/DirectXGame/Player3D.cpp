@@ -18,6 +18,7 @@ void Player3D::Initialize(Camera* camera, const Vector3& position)
 	//isAiming_ = false;
 
 	karateChopSE_ = Audio::GetInstance()->LoadWave("sounds/karateChop.wav");
+	openGateSE_ = Audio::GetInstance()->LoadWave("sounds/openGate.wav");
 
 	UpdateWorldMatrix();
 }
@@ -89,6 +90,36 @@ void Player3D::Update()
 	//	DebugText::GetInstance()->ConsolePrintf("landing\n");
 	//}
 
+	const float horizSpeed = GetHorizontalSpeed();
+	const float moveThreshold = 0.01f;
+
+	Vector3 facingDir = aimDirection_;
+	if (horizSpeed > moveThreshold) {
+		facingDir.x = velocity_.x;
+		facingDir.z = velocity_.z;
+		float len = std::sqrt(facingDir.x * facingDir.x + facingDir.z * facingDir.z);
+		if (len > 0.0001f) {
+			facingDir.x /= len;
+			facingDir.z /= len;
+		}
+	}
+
+	if (horizSpeed > moveThreshold || inputDir.x || inputDir.z != 0.0f) {
+		float targetYaw = std::atan2(facingDir.x, facingDir.z);
+
+		float currentYaw = transform_.rotation_.y;
+		float delta = targetYaw - currentYaw;
+		while (delta > pi) delta -= 2.0f * pi;
+		while (delta < -pi) delta += 2.0f * pi;
+		transform_.rotation_.y = currentYaw + delta * kTurnSpeed;
+	}
+
+	// Pitch: lean forward proportional to speed
+	float speedT = std::clamp(horizSpeed / kLimitRunSpeed, 0.0f, 1.0f);
+	float targetPitch = kForwardTiltMax * speedT;
+	transform_.rotation_.x += (targetPitch - transform_.rotation_.x) * kTiltLerpSpeed;
+
+
 	//==============================================================================
 	//  Phase Update
 	//==============================================================================
@@ -104,32 +135,32 @@ void Player3D::Draw(Camera& camera)
 {
 	Entity::Draw(camera);
 
-	// --- Debug Wireframe Box ---
-	Vector3 pos = transform_.translation_;
-	float hx = kWidth / 2.0f;
-	float hy = kHeight / 2.0f;
-	float hz = kDepth / 2.0f;
-	Vector4 color = { 0.0f, 1.0f, 0.0f, 1.0f }; // Bright green
-
-	// 8 corners of the box
-	Vector3 p[8] = {
-		{ pos.x - hx, pos.y - hy, pos.z - hz }, // 0: bottom-left-front
-		{ pos.x + hx, pos.y - hy, pos.z - hz }, // 1: bottom-right-front
-		{ pos.x + hx, pos.y - hy, pos.z + hz }, // 2: bottom-right-back
-		{ pos.x - hx, pos.y - hy, pos.z + hz }, // 3: bottom-left-back
-		{ pos.x - hx, pos.y + hy, pos.z - hz }, // 4: top-left-front
-		{ pos.x + hx, pos.y + hy, pos.z - hz }, // 5: top-right-front
-		{ pos.x + hx, pos.y + hy, pos.z + hz }, // 6: top-right-back
-		{ pos.x - hx, pos.y + hy, pos.z + hz }, // 7: top-left-back
-	};
-
-	auto* drawer = PrimitiveDrawer::GetInstance();
-	for (int i = 0; i < 4; ++i) {
-		int next = (i + 1) % 4;
-		drawer->DrawLine3d(p[i], p[next], color);         // Bottom face
-		drawer->DrawLine3d(p[i + 4], p[next + 4], color); // Top face
-		drawer->DrawLine3d(p[i], p[i + 4], color);        // Vertical pillars
-	}
+	////////////// --- Debug Wireframe Box ---
+	////////////Vector3 pos = transform_.translation_;
+	////////////float hx = kWidth / 2.0f;
+	////////////float hy = kHeight / 2.0f;
+	////////////float hz = kDepth / 2.0f;
+	////////////Vector4 color = { 0.0f, 1.0f, 0.0f, 1.0f }; // Bright green
+	////////////
+	////////////// 8 corners of the box
+	////////////Vector3 p[8] = {
+	////////////	{ pos.x - hx, pos.y - hy, pos.z - hz }, // 0: bottom-left-front
+	////////////	{ pos.x + hx, pos.y - hy, pos.z - hz }, // 1: bottom-right-front
+	////////////	{ pos.x + hx, pos.y - hy, pos.z + hz }, // 2: bottom-right-back
+	////////////	{ pos.x - hx, pos.y - hy, pos.z + hz }, // 3: bottom-left-back
+	////////////	{ pos.x - hx, pos.y + hy, pos.z - hz }, // 4: top-left-front
+	////////////	{ pos.x + hx, pos.y + hy, pos.z - hz }, // 5: top-right-front
+	////////////	{ pos.x + hx, pos.y + hy, pos.z + hz }, // 6: top-right-back
+	////////////	{ pos.x - hx, pos.y + hy, pos.z + hz }, // 7: top-left-back
+	////////////};
+	////////////
+	////////////auto* drawer = PrimitiveDrawer::GetInstance();
+	////////////for (int i = 0; i < 4; ++i) {
+	////////////	int next = (i + 1) % 4;
+	////////////	drawer->DrawLine3d(p[i], p[next], color);         // Bottom face
+	////////////	drawer->DrawLine3d(p[i + 4], p[next + 4], color); // Top face
+	////////////	drawer->DrawLine3d(p[i], p[i + 4], color);        // Vertical pillars
+	////////////}
 
 	//==============================================================================
 	//  Aiming Reticle
@@ -168,35 +199,7 @@ void Player3D::Draw(Camera& camera)
 
 		PrimitiveDrawer::GetInstance()->DrawLine3d(
 			start, fullEnd, arrowColor);   // grey guide
-	//
-	//	// Charge fill (grows with chargePower_)
-	//	float chargeT = std::clamp(chargePower_, 0.0f, 1.0f);
-	//	Vector3 chargeEnd = Add(start, Multiply(aimDirection_, kArrowLength * chargeT));
-	//
-	//	// Color goes from yellow → orange → red as it charges
-	//	Vector4 chargeColor = {
-	//		1.0f,
-	//		1.0f - chargeT * 0.7f,   // green channel decreases
-	//		0.15f,
-	//		1.0f
-	//	};
-	//
-	//	PrimitiveDrawer::GetInstance()->DrawLine3d(start, chargeEnd, chargeColor);
-	//
-	//	// Arrow head at the tip of the charge line (or full line – your choice)
-	//	Vector3 side = { -aimDirection_.y, aimDirection_.x, 0.0f };
-	//	side = Multiply(side, 0.35f);
-	//
-	//	Vector3 back = Multiply(aimDirection_, 0.55f);
-	//	Vector3 headBase = Subtract(chargeEnd, back);   // tip of the charged part
-	//
-	//	Vector3 head1 = Add(headBase, side);
-	//	Vector3 head2 = Subtract(headBase, side);
-	//
-	//	PrimitiveDrawer::GetInstance()->DrawLine3d(chargeEnd, head1, chargeColor);
-	//	PrimitiveDrawer::GetInstance()->DrawLine3d(chargeEnd, head2, chargeColor);
-	//}
-
+	
 	//==============================================================================
 	//  Player Attack
 	//==============================================================================
@@ -247,7 +250,7 @@ void Player3D::EnemyCollision(Enemy3D* enemy)
 
 void Player3D::KeyCollision(Key* key)
 {
-	if (!key || key->IsDead() || key->IsHeld()) { return; }
+	if (hasKey_ || !key || key->IsDead() || key->IsHeld()) { return; }
 
 	AABB playerBox = GetAABB();
 	AABB keyBox = key->GetAABB();
@@ -262,6 +265,42 @@ void Player3D::KeyCollision(Key* key)
 		key->OnPickup();
 	}
 }
+
+void Player3D::JewelCollision(Jewel* jewel)
+{
+	if (!jewel || jewel->IsDead() || jewel->IsHeld()) { return; }
+
+	AABB playerBox = GetAABB();
+	AABB jewelBox = jewel->GetAABB();
+
+	bool isOverlapping =
+		(playerBox.min.x <= jewelBox.max.x && playerBox.max.x >= jewelBox.min.x) &&
+		(playerBox.min.y <= jewelBox.max.y && playerBox.max.y >= jewelBox.min.y) &&
+		(playerBox.min.z <= jewelBox.max.z && playerBox.max.z >= jewelBox.min.z);
+
+	if (isOverlapping) {
+		hasJewel_ = true;
+		jewel->OnPickup();
+	}
+}
+
+//void Player3D::GateCollision(KeyGate* gate)
+//{
+//	if (!gate || gate->IsDead()) { return; }
+//
+//	AABB playerBox = GetAABB();
+//	AABB gateBox = gate->GetAABB();
+//
+//	bool isOverlapping =
+//		(playerBox.min.x <= gateBox.max.x && playerBox.max.x >= gateBox.min.x) &&
+//		(playerBox.min.y <= gateBox.max.y && playerBox.max.y >= gateBox.min.y) &&
+//		(playerBox.min.z <= gateBox.max.z && playerBox.max.z >= gateBox.min.z);
+//
+//	if (isOverlapping) {
+//		hasJewel_ = true;
+//		gate->OnContact();
+//	}
+//}
 
 bool Player3D::CanBackAttack(const Enemy3D* enemy) const
 {

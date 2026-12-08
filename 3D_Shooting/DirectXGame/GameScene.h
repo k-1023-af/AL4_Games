@@ -3,6 +3,7 @@
 #include "Player3D.h"
 #include "Enemy3D.h"
 #include "Key.h"
+#include "Jewel.h"
 #include "MapChip3D.h"
 #include "CameraController.h"
 #include "Fade.h"
@@ -32,6 +33,7 @@ public:
 	enum class Phase {
 		kFadeIn,
 		kPlay,
+		kGoalReveal,
 		kDeath,
 		kFadeOut,
 	};
@@ -45,6 +47,7 @@ private:
 	std::list<Enemy3D*> enemies_;
 	//std::list<HitEffect*> hitEffects_;
 	std::list<Key*> keys_;
+	std::list<Jewel*> jewels_;
 	std::vector<std::vector<bool>> isVisible_;
 	std::vector<std::vector<WorldTransform*>> worldTransformBlocks_;
 
@@ -56,12 +59,15 @@ private:
 	Skydome modelSkydome_;
 	MapChip3D* mapChipField_ = nullptr;
 	Fade* fade_ = nullptr;
+	WorldTransform goalTransform_;
 
 	//==============================================================================
 	//  Models / Sprites
 	//==============================================================================
 
 	Model* modelBlock_ = nullptr;
+	Model* modelGate_ = nullptr;
+	Model* modelGoal_ = nullptr;
 
 	uint32_t key0_ = 0;
 	uint32_t key1_ = 0;
@@ -105,6 +111,11 @@ private:
 	//==============================================================================
 	//bool isDebugCameraActive_ = false;
 	bool finished_ = false;
+	bool hasGoal_ = false;
+	bool isGoalActive_ = false;
+	bool hasTriggeredGoalReveal_ = false;
 
+	float gameOverFreezeTimer_ = 0.0f;
+	static inline const float kGameOverFreezeDuration = 1.0f;
 };
 

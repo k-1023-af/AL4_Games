@@ -56,6 +56,17 @@ void CameraController::SetMode(CameraMode mode)
 	}
 }
 
+void CameraController::StartObjectivePan(const Vector3& objectivePos, float holdDuration)
+{
+	objectiveTarget_ = objectivePos;
+	objectiveHoldDuration_ = holdDuration;
+	objectivePhase_ = ObjectivePhase::kPanToGoal;
+	objectiveTimer_ = 0.0f;
+	isObjectivePanning_ = true;
+	SetMode(CameraMode::kObjective);
+
+}
+
 void CameraController::Update()
 {
 
@@ -170,11 +181,15 @@ void CameraController::UpdateAim()
 	// Where is the player on the screen
 	Vector2 playerScreen = WorldToScreen(playerPos, *camera_, screenWidth_, screenHeight_);
 
-	Vector2 mouse = GetMousePosition();
-	//Vector2 center = { screenWidth_ * 0.5f, screenHeight_ * 0.5f };
-	Vector2 screenOffset = { mouse.x - playerScreen.x, mouse.y - playerScreen.y };
+	//Player's current position in relation to camera
 
-	// Dead zone
+
+	Vector2 mouse = GetMousePosition();
+	Vector2 center = { screenWidth_ * 0.5f, screenHeight_ * 0.5f };
+	Vector2 screenOffset = { mouse.x - center.x, mouse.y - center.y };
+	//Vector2 screenOffset = { mouse.x - playerScreen.x, mouse.y - playerScreen.y };
+
+	// Dead zone around screen center
 	float len = std::sqrt(screenOffset.x * screenOffset.x + screenOffset.y * screenOffset.y);
 	if (len < aimDeadZone_) {
 		screenOffset = { 0.0f, 0.0f };
@@ -190,7 +205,7 @@ void CameraController::UpdateAim()
 	aimOffset.y = 0.0f;
 	aimOffset.z = -screenOffset.y * aimSensitivity_;
 
-	// Player stays on screen
+	// clamp how far away camera drifts
 	float dist = std::sqrt(aimOffset.x * aimOffset.x + aimOffset.z * aimOffset.z);
 	if (dist > aimMaxDistance_ && dist > 0.00001f) {
 		float s = aimMaxDistance_ / dist;
@@ -201,7 +216,8 @@ void CameraController::UpdateAim()
 	Vector3 desired;
 	desired.x = playerPos.x + targetOffset_.x + aimOffset.x;
 	desired.y = camera_->translation_.y;
-	desired.z = playerPos.z + targetOffset_.z + aimOffset.z;
+	//desired.y = playerPos.y + targetOffset_.y;
+	desired.z = playerPos.z + targetOffset_.z + aimOffset.z + 12;
 
 	camera_->rotation_ = targetRotation_;
 	camera_->translation_ = EaseIn(camera_->translation_, desired, aimLerpRate_);
@@ -216,7 +232,63 @@ void CameraController::UpdateAim()
 
 void CameraController::UpdateObjective()
 {
+	if (!camera_ || !target_) {
+		isObjectivePanning_ = false;
+		SetMode(CameraMode::kFollow);
+		return;
+	}
 
+	camera_->rotation_ = targetRotation_;
+	const float panLerpRate = 0.1f; // Smooth pan speed
+	const float arriveThreshold = 0.25f;
+
+	switch (objectivePhase_) {
+	case ObjectivePhase::kPanToGoal: {
+		Vector3 desired = {
+			objectiveTarget_.x + targetOffset_.x,
+			objectiveTarget_.y + targetOffset_.y,
+			objectiveTarget_.z + targetOffset_.z
+		};
+		camera_->translation_ = EaseIn(camera_->translation_, desired, panLerpRate);
+
+		Vector3 diff = Subtract(desired, camera_->translation_);
+		float dist = std::sqrt(diff.x * diff.x + diff.y * diff.y + diff.z * diff.z);
+		if (dist <= arriveThreshold) {
+			camera_->translation_ = desired;
+			objectivePhase_ = ObjectivePhase::kHoldOnGoal;
+			objectiveTimer_ = objectiveHoldDuration_;
+		}
+		break;
+	}
+
+	case ObjectivePhase::kHoldOnGoal:
+		objectiveTimer_ -= 1.0f / 60.0f;
+		if (objectiveTimer_ <= 0.0f) {
+			objectivePhase_ = ObjectivePhase::kPanToPlayer;
+		}
+		break;
+
+	case ObjectivePhase::kPanToPlayer: {
+		const Vector3& playerPos = target_->GetTransform().translation_;
+		Vector3 desired = {
+			playerPos.x + targetOffset_.x,
+			playerPos.y + targetOffset_.y,
+			playerPos.z + targetOffset_.z
+		};
+		camera_->translation_ = EaseIn(camera_->translation_, desired, panLerpRate);
+
+		Vector3 diff = Subtract(desired, camera_->translation_);
+		float dist = std::sqrt(diff.x * diff.x + diff.y * diff.y + diff.z * diff.z);
+		if (dist <= arriveThreshold) {
+			camera_->translation_ = desired;
+			isObjectivePanning_ = false;
+			SetMode(CameraMode::kFollow);
+		}
+		break;
+	}
+	}
+
+	camera_->UpdateMatrix();
 
 }
 
